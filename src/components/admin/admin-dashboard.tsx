@@ -13,7 +13,7 @@ import { AdminSubmissions } from "./admin-submissions";
 import { AdminPlans } from "./admin-plans";
 import { AdminCertificates } from "./admin-certificates";
 import { AdminSettings } from "./admin-settings";
-import { AdminUniversities } from "./admin-universities";
+import { AdminLearningResources } from "./admin-learning-resources";
 import { AdminUniversityDetail } from "./admin-university-detail";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
@@ -39,7 +39,7 @@ export function AdminDashboard() {
     content = (
       <AdminUniversityDetail
         universityId={segments[2]}
-        onBack={() => navigate(["admin", "universities"])}
+        onBack={() => navigate(["admin", "learning-resources"])}
       />
     );
   } else {
@@ -47,8 +47,9 @@ export function AdminDashboard() {
       case "overview":
         content = <AdminOverview />;
         break;
+      case "learning-resources":
       case "universities":
-        content = <AdminUniversities />;
+        content = <AdminLearningResources />;
         break;
       case "students":
         content = <AdminStudents />;

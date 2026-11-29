@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, type FormEvent } from "react";
-import { Mail, Lock, User, ArrowLeft, Loader2, Check, Sparkles, Eye, EyeOff, X } from "lucide-react";
+import { Mail, Lock, User, ArrowLeft, Loader2, Check, Star, Eye, EyeOff, X } from "lucide-react";
 import { useAppStore } from "@/stores/app-store";
 import { useI18n } from "@/lib/i18n/store";
 import { apiPost } from "@/hooks/use-api";
@@ -133,6 +133,11 @@ export default function AuthSwitch({
 
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [logoFailed, setLogoFailed] = useState(false);
+
+  useEffect(() => {
+    setLogoFailed(false);
+  }, [branding.logoUrl]);
 
   useEffect(() => {
     const saved = readSavedAccounts();
@@ -201,9 +206,9 @@ export default function AuthSwitch({
     setIsSignUp(false);
   }
 
-  function fillDemoCredentials() {
-    setSignInEmail("admin@courselearn.dev");
-    setSignInPassword("admin123");
+  function fillDemoCredentials(email: string, password: string) {
+    setSignInEmail(email);
+    setSignInPassword(password);
     setError(null);
     setIsSignUp(false);
     setSignupStep(1);
@@ -331,11 +336,12 @@ export default function AuthSwitch({
           aria-label={`${appName} home`}
         >
           <span className="mark">
-            {branding.logoUrl ? (
+            {branding.logoUrl && !logoFailed ? (
               <img
                 key="auth-logo-img"
                 src={branding.logoUrl}
                 alt={appName}
+                onError={() => setLogoFailed(true)}
                 className="h-full w-full object-contain bg-white/95 p-0.5"
               />
             ) : (
@@ -344,7 +350,7 @@ export default function AuthSwitch({
           </span>
           {appName === "CourseLearn" ? (
             <span key="auth-name-default">
-              Course<span style={{ color: "rgba(255,255,255,0.7)" }}>Learn</span>
+              Course<span style={{ color: "#B37E18" }}>Learn</span>
             </span>
           ) : (
             <span key="auth-name-custom">{appName}</span>
@@ -461,13 +467,29 @@ export default function AuthSwitch({
                   ))}
                 </div>
               )}
-              <button
-                type="button"
-                className="demo-chip"
-                onClick={fillDemoCredentials}
-              >
-                {t("auth.demoCredsChip")}
-              </button>
+              <div className="demo-creds-list" aria-label="Demo login credentials">
+                <button
+                  type="button"
+                  className="demo-chip"
+                  onClick={() => fillDemoCredentials("admin@courselearn.dev", "admin123")}
+                >
+                  {t("auth.demoAdminChip")}
+                </button>
+                <button
+                  type="button"
+                  className="demo-chip"
+                  onClick={() => fillDemoCredentials("tech@courselearn.dev", "tech123")}
+                >
+                  {t("auth.demoUniversityChip")}
+                </button>
+                <button
+                  type="button"
+                  className="demo-chip"
+                  onClick={() => fillDemoCredentials("demo@courselearn.dev", "password123")}
+                >
+                  {t("auth.demoStudentChip")}
+                </button>
+              </div>
             </form>
 
             {/* ── Sign up ── */}
@@ -566,7 +588,7 @@ export default function AuthSwitch({
                   <div className="plans-list" role="radiogroup" aria-label={t("auth.choosePlan")}>
                     {plansLoading ? (
                       <div style={{ display: "flex", justifyContent: "center", padding: "24px 0" }}>
-                        <Loader2 className="h-5 w-5 animate-spin" style={{ color: "#667eea" }} />
+                        <Loader2 className="h-5 w-5 animate-spin" style={{ color: "#384C4B" }} />
                       </div>
                     ) : (
                       <>
@@ -589,7 +611,7 @@ export default function AuthSwitch({
                                   <span className="plan-name">{plan.name}</span>
                                   {plan.isPopular && (
                                     <span className="plan-popular">
-                                      <Sparkles className="h-2.5 w-2.5" />
+                                      <Star className="h-2.5 w-2.5 fill-current" />
                                       {t("auth.popular")}
                                     </span>
                                   )}

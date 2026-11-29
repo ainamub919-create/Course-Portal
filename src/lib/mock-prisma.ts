@@ -11,6 +11,8 @@ type RelationDef =
 
 type ModelKey =
   | "user"
+  | "resourceLevel1"
+  | "resourceLevel2"
   | "university"
   | "subscriptionPlan"
   | "subscription"
@@ -50,8 +52,18 @@ const RELATIONS: Record<ModelKey, Record<string, RelationDef>> = {
     replies: { type: "many", target: "reply", fk: "authorId", pk: "id" },
     notifications: { type: "many", target: "notification", fk: "studentId", pk: "id" },
   },
+  resourceLevel1: {
+    level2Items: { type: "many", target: "resourceLevel2", fk: "level1Id", pk: "id" },
+    universities: { type: "many", target: "university", fk: "level1Id", pk: "id" },
+  },
+  resourceLevel2: {
+    level1: { type: "one", target: "resourceLevel1", fk: "id", pk: "level1Id" },
+    universities: { type: "many", target: "university", fk: "level2Id", pk: "id" },
+  },
   university: {
     user: { type: "one", target: "user", fk: "id", pk: "userId" },
+    level1: { type: "one", target: "resourceLevel1", fk: "id", pk: "level1Id" },
+    level2: { type: "one", target: "resourceLevel2", fk: "id", pk: "level2Id" },
     courses: { type: "many", target: "course", fk: "universityId", pk: "id" },
     instructors: { type: "many", target: "instructor", fk: "universityId", pk: "id" },
     announcements: { type: "many", target: "announcement", fk: "universityId", pk: "id" },
@@ -167,8 +179,12 @@ function getDefaults(model: ModelKey): Row {
   switch (model) {
     case "user":
       return { role: "STUDENT", phone: null, bio: null, profilePhoto: null, createdAt: now, updatedAt: now };
+    case "resourceLevel1":
+      return { description: null, displayOrder: 0, createdAt: now, updatedAt: now };
+    case "resourceLevel2":
+      return { description: null, displayOrder: 0, createdAt: now, updatedAt: now };
     case "university":
-      return { logo: null, coverImage: null, description: null, website: null, contactEmail: null, contactPhone: null, location: null, socialLinks: null, createdAt: now, updatedAt: now };
+      return { logo: null, coverImage: null, description: null, website: null, contactEmail: null, contactPhone: null, location: null, socialLinks: null, level1Id: null, level2Id: null, createdAt: now, updatedAt: now };
     case "subscriptionPlan":
       return { description: null, currency: "OMR", duration: 1, durationUnit: "MONTHS", features: "[]", benefits: "[]", isActive: true, isPopular: false, createdAt: now, updatedAt: now };
     case "subscription":
@@ -225,6 +241,8 @@ function getDefaults(model: ModelKey): Row {
 function createStore(): Record<ModelKey, Row[]> {
   const store: Record<ModelKey, Row[]> = {
     user: [],
+    resourceLevel1: [],
+    resourceLevel2: [],
     university: [],
     subscriptionPlan: [],
     subscription: [],
@@ -295,6 +313,61 @@ function createStore(): Record<ModelKey, Row[]> {
     }
   );
 
+  const l1PrivateId = "seed_l1_private";
+  const l1GovtId = "seed_l1_govt";
+  const l2PrivUniId = "seed_l2_priv_uni";
+  const l2PrivInstId = "seed_l2_priv_inst";
+  const l2GovtUniId = "seed_l2_govt_uni";
+
+  store.resourceLevel1.push(
+    {
+      id: l1PrivateId,
+      name: "Private Sectors",
+      description: "Privately funded universities, colleges, and specialized education institutes.",
+      displayOrder: 0,
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      id: l1GovtId,
+      name: "Government Sectors",
+      description: "Public and state-funded universities and educational institutions.",
+      displayOrder: 1,
+      createdAt: now,
+      updatedAt: now,
+    }
+  );
+
+  store.resourceLevel2.push(
+    {
+      id: l2PrivUniId,
+      level1Id: l1PrivateId,
+      name: "Universities",
+      description: "Accredited private universities offering degree and certificate tracks.",
+      displayOrder: 0,
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      id: l2PrivInstId,
+      level1Id: l1PrivateId,
+      name: "Education Institutes",
+      description: "Specialized technical, vocational, and professional education institutes.",
+      displayOrder: 1,
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      id: l2GovtUniId,
+      level1Id: l1GovtId,
+      name: "Public Universities",
+      description: "State-run higher education universities and academies.",
+      displayOrder: 0,
+      createdAt: now,
+      updatedAt: now,
+    }
+  );
+
   store.university.push({
     id: uniId,
     name: "Tech University",
@@ -308,6 +381,8 @@ function createStore(): Record<ModelKey, Row[]> {
     location: "Muscat, Oman",
     socialLinks: JSON.stringify({}),
     userId: uniUserId,
+    level1Id: l1PrivateId,
+    level2Id: l2PrivUniId,
     createdAt: now,
     updatedAt: now,
   });
@@ -630,6 +705,13 @@ const globalForMock = globalThis as unknown as {
 function getStore(): Record<ModelKey, Row[]> {
   if (!globalForMock.__mockPrismaStore) {
     globalForMock.__mockPrismaStore = createStore();
+  } else {
+    if (!globalForMock.__mockPrismaStore.resourceLevel1) {
+      globalForMock.__mockPrismaStore.resourceLevel1 = [];
+    }
+    if (!globalForMock.__mockPrismaStore.resourceLevel2) {
+      globalForMock.__mockPrismaStore.resourceLevel2 = [];
+    }
   }
   return globalForMock.__mockPrismaStore;
 }
@@ -977,6 +1059,20 @@ function cascadeDelete(model: ModelKey, row: Row, store: Record<ModelKey, Row[]>
       if (model === "topic" && rel.target === "learningMaterial") {
         for (const m of store.learningMaterial) {
           if (m.topicId === row.id) m.topicId = null;
+        }
+        continue;
+      }
+      if (model === "resourceLevel1" && rel.target === "university") {
+        const hasAssigned = store.university.some((u) => u.level1Id === row.id);
+        if (hasAssigned) {
+          throw new Error("Cannot delete Level 1 sector while universities are assigned to it.");
+        }
+        continue;
+      }
+      if (model === "resourceLevel2" && rel.target === "university") {
+        const hasAssigned = store.university.some((u) => u.level2Id === row.id);
+        if (hasAssigned) {
+          throw new Error("Cannot delete Level 2 category while universities are assigned to it.");
         }
         continue;
       }

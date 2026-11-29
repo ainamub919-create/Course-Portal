@@ -75,14 +75,14 @@ export function PublicNavbar() {
           <Button
             variant="ghost"
             onClick={() => navigate(["login"])}
-            className="gap-2 h-9 px-3.5 text-foreground hover:bg-soft-sage/60 whitespace-nowrap shrink-0"
+            className="gap-2 h-9 px-3.5 text-foreground hover:bg-soft-sage whitespace-nowrap shrink-0 rounded-full"
           >
             <LogIn className="h-4 w-4" />
             {t("common.login")}
           </Button>
           <Button
             onClick={() => navigate(["register"])}
-            className="gap-2 h-9 px-4 bg-primary text-primary-foreground hover:bg-primary/90 whitespace-nowrap shrink-0"
+            className="gap-2 h-9 px-5 bg-[#D49C2F] text-[#1C2827] font-semibold hover:bg-[#C48D23] shadow-sm whitespace-nowrap shrink-0 rounded-full"
           >
             {t("common.getStarted")}
             <ArrowRight className="h-4 w-4 rtl-mirror" />
@@ -141,13 +141,13 @@ export function PublicNavbar() {
             <Button
               variant="outline"
               onClick={() => { navigate(["login"]); setOpen(false); }}
-              className="gap-2 h-11 border-border bg-card"
+              className="gap-2 h-11 border-border bg-card rounded-full"
             >
               <LogIn className="h-4 w-4" /> {t("common.login")}
             </Button>
             <Button
               onClick={() => { navigate(["register"]); setOpen(false); }}
-              className="gap-2 h-11 bg-primary text-primary-foreground"
+              className="gap-2 h-11 bg-[#D49C2F] text-[#1C2827] font-semibold hover:bg-[#C48D23] rounded-full"
             >
               {t("common.getStarted")}
               <ArrowRight className="h-4 w-4 rtl-mirror" />

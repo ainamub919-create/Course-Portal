@@ -17,8 +17,8 @@ import {
   formatPrice, durationUnitLabel, formatDate, type SubscriptionPlanPublic,
 } from "@/types";
 import {
-  CheckCircle2, CreditCard, Clock, ShieldCheck, AlertTriangle, Sparkles,
-  ArrowRight, History, CalendarDays,
+  CheckCircle2, CreditCard, Clock, ShieldCheck, AlertTriangle,
+  ArrowRight, History, CalendarDays, RefreshCw,
 } from "lucide-react";
 import { useI18n } from "@/lib/i18n/store";
 
@@ -88,7 +88,11 @@ export function StudentSubscription() {
         icon={<CreditCard className="h-5 w-5" />}
         title={t("subscription.couldntLoad")}
         description={error}
-        action={<Button onClick={() => window.location.reload()}>{t("common.reload")}</Button>}
+        action={
+          <Button onClick={refetch} className="gap-2">
+            <RefreshCw className="h-4 w-4" /> {t("common.retry")}
+          </Button>
+        }
       />
     );
   }
@@ -170,7 +174,7 @@ export function StudentSubscription() {
                   </div>
                 </div>
                 <Button variant="outline" onClick={() => setRenewOpen(true)} className="shrink-0 gap-2 shadow-sm">
-                  <Sparkles className="h-4 w-4" /> {t("subscription.renewEarly")}
+                  <CreditCard className="h-4 w-4" /> {t("subscription.renewEarly")}
                 </Button>
               </div>
             )}
@@ -227,7 +231,7 @@ export function StudentSubscription() {
             </div>
           ) : plans.length === 0 ? (
             <EmptyState
-              icon={<Sparkles className="h-5 w-5" />}
+              icon={<CreditCard className="h-5 w-5" />}
               title={t("subscription.noPlansAvailableShort")}
               description={t("subscription.checkBackSoon")}
             />

@@ -13,6 +13,7 @@ import {
   MessageSquare, Bell,
 } from "lucide-react";
 import { apiPost } from "@/hooks/use-api";
+import { UniversityLogo } from "@/components/shared/university-badge";
 
 const NAV_SECTIONS = [
   {
@@ -69,7 +70,6 @@ export function UniversitySidebar({ onNavigate }: { onNavigate?: () => void }) {
     navigate([""]);
   }
 
-  // University initials for the logo block
   const uniName = user?.universityName || user?.name || "University";
   const uniInitials = uniName
     .split(" ")
@@ -79,38 +79,34 @@ export function UniversitySidebar({ onNavigate }: { onNavigate?: () => void }) {
     .toUpperCase();
 
   return (
-    <aside className="glass-panel relative flex h-full w-full flex-col overflow-hidden border-r border-sidebar-border bg-gradient-to-b from-card via-muted/20 to-muted/50">
-      {/* Subtle accent right edge */}
-      <div className="pointer-events-none absolute inset-y-0 right-0 w-px bg-gradient-to-b from-accent/0 via-accent/40 to-accent/0" />
-
-      {/* University brand header */}
-      <div className="flex h-16 shrink-0 items-center gap-2.5 border-b border-sidebar-border/80 px-5">
-        {user?.universityLogo ? (
-          <img
-            src={user.universityLogo}
+    <aside className="relative flex h-full w-full flex-col overflow-hidden bg-[#3D5250] text-white border-e border-white/10">
+      {/* University brand identity with amber-gold circular frame */}
+      <div className="shrink-0 border-b border-white/10 px-4 py-5 text-center">
+        <div className="mx-auto inline-flex rounded-full p-1 ring-2 ring-[#D49C2F]/85 ring-offset-2 ring-offset-[#3D5250]">
+          <UniversityLogo
+            src={user?.universityLogo}
             alt={uniName}
-            className="h-9 w-9 rounded-xl object-cover ring-1 ring-border"
+            className="h-12 w-12 rounded-full object-cover bg-white"
+            fallback={
+              <span className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-[#2B3B3A] text-[#E5B349]">
+                <GraduationCap className="h-6 w-6" />
+              </span>
+            }
           />
-        ) : (
-          <span className="relative inline-flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm">
-            {user?.universityLogo ? null : <GraduationCap className="h-5 w-5" />}
-          </span>
-        )}
-        <div className="min-w-0">
-          <p className="font-heading text-sm font-semibold tracking-tight text-foreground truncate leading-tight">
-            {uniName}
-          </p>
-          <p className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground/70">
-            {isInstructor ? "Instructor Console" : t("dashboard.adminConsole")}
-          </p>
         </div>
+        <p className="mt-2.5 font-heading text-sm font-semibold tracking-tight text-white truncate">
+          {uniName}
+        </p>
+        <p className="mt-0.5 text-[10px] font-medium uppercase tracking-[0.16em] text-[#B7C7C5]">
+          {isInstructor ? "Instructor Console" : t("dashboard.adminConsole")}
+        </p>
       </div>
 
       <ScrollArea className="min-h-0 flex-1">
-        <nav className="space-y-6 px-3 py-5">
+        <nav className="space-y-5 ps-3 py-4">
           {NAV_SECTIONS.map((section) => (
             <div key={section.label} className="space-y-1">
-              <p className="px-3 pb-2 text-[10px] font-medium uppercase tracking-[0.18em] text-muted-foreground/60">
+              <p className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#B7C7C5]/75">
                 {t(section.label)}
               </p>
               {section.items.map((item) => {
@@ -123,21 +119,18 @@ export function UniversitySidebar({ onNavigate }: { onNavigate?: () => void }) {
                       onNavigate?.();
                     }}
                     className={cn(
-                      "group relative flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-all duration-200",
+                      "group relative flex w-full items-center gap-3 px-3.5 py-2.5 text-sm transition-all duration-200 whitespace-nowrap",
                       active
-                        ? "bg-soft-sage text-primary font-semibold"
-                        : "font-medium text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+                        ? "rounded-s-full bg-background text-foreground font-semibold shadow-sm"
+                        : "rounded-lg me-3 font-medium text-[#D5E1DF] hover:bg-white/10 hover:text-white"
                     )}
                   >
-                    {active && (
-                      <span className="absolute left-0 top-1/2 h-6 -translate-y-1/2 w-1 rounded-r-full bg-primary" />
-                    )}
                     <item.icon
                       className={cn(
                         "h-4 w-4 shrink-0 transition-colors duration-200",
                         active
-                          ? "text-primary"
-                          : "text-muted-foreground/70 group-hover:text-foreground"
+                          ? "text-[#B37E18]"
+                          : "text-[#D49C2F] group-hover:text-[#E5B349]"
                       )}
                     />
                     <span className="truncate">{t(item.label)}</span>
@@ -149,25 +142,25 @@ export function UniversitySidebar({ onNavigate }: { onNavigate?: () => void }) {
         </nav>
       </ScrollArea>
 
-      {/* User badge + logout footer */}
-      <div className="relative shrink-0 border-t border-sidebar-border/80 p-3">
-        <div className="mb-2 flex items-center gap-2.5 rounded-lg bg-muted/40 px-3 py-2">
-          <Avatar className="h-8 w-8 ring-1 ring-border">
-            <AvatarFallback className="bg-primary/10 text-primary text-[11px] font-semibold">
+      {/* User account + logout footer */}
+      <div className="relative shrink-0 border-t border-white/10 bg-[#354846] p-3">
+        <div className="mb-2 flex items-center gap-2.5 rounded-xl bg-[#2B3B3A]/80 px-3 py-2">
+          <Avatar className="h-8 w-8 ring-1 ring-[#D49C2F]/60">
+            <AvatarFallback className="bg-[#3D5250] text-[#E5B349] text-[11px] font-semibold">
               {uniInitials}
             </AvatarFallback>
           </Avatar>
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-medium text-foreground truncate">{user?.name}</p>
-            <p className="text-[10px] text-muted-foreground truncate">{user?.email}</p>
+            <p className="text-xs font-medium text-white truncate">{user?.name}</p>
+            <p className="text-[10px] text-[#B7C7C5] truncate">{user?.email}</p>
           </div>
         </div>
         <button
           onClick={logout}
-          className="group flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground transition-all duration-200 hover:bg-destructive/5 hover:text-destructive"
+          className="group flex w-full items-center gap-3 rounded-xl px-3.5 py-2 text-sm font-medium text-[#D5E1DF] transition-all duration-200 hover:bg-white/10 hover:text-white"
         >
-          <LogOut className="h-4 w-4 shrink-0 transition-colors duration-200 group-hover:text-destructive" />
-          {t("common.logout")}
+          <LogOut className="h-4 w-4 shrink-0 text-[#D49C2F] transition-colors duration-200 group-hover:text-[#E5B349]" />
+          <span>{t("common.logout")}</span>
         </button>
       </div>
     </aside>

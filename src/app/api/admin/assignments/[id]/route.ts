@@ -29,7 +29,7 @@ export async function PUT(
     if (description !== null) data.description = description;
     if (instructions !== null) data.instructions = instructions;
 
-    if (file && file instanceof File) {
+    if (file && file instanceof File && file.size > 0) {
       const ext = "." + (file.name.split(".").pop() || "").toLowerCase();
       if (!validateExt(ext, ALLOWED_DOC_EXT)) {
         return errorResponse(
@@ -39,6 +39,8 @@ export async function PUT(
       }
       const saved = await saveUploadedFile(file, "assignments");
       data.fileUrl = saved.url;
+    } else if (file && file instanceof File && file.size === 0) {
+      return errorResponse("Uploaded file is empty", 400);
     } else if (clearFileStr === "true") {
       data.fileUrl = null;
     }

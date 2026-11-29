@@ -35,27 +35,60 @@ model User {
   notifications    Notification[]
 }
 
+model ResourceLevel1 {
+  id           String   @id @default(cuid())
+  name         String
+  description  String?
+  displayOrder Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  level2Items  ResourceLevel2[]
+  universities University[]
+}
+
+model ResourceLevel2 {
+  id           String   @id @default(cuid())
+  level1Id     String
+  name         String
+  description  String?
+  displayOrder Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  level1       ResourceLevel1 @relation(fields: [level1Id], references: [id], onDelete: Cascade)
+  universities University[]
+
+  @@index([level1Id])
+}
+
 model University {
-  id          String   @id @default(cuid())
-  name        String
-  logo        String?
-  coverImage  String?
-  description String?
-  website     String?
+  id           String   @id @default(cuid())
+  name         String
+  logo         String?
+  coverImage   String?
+  description  String?
+  website      String?
   contactEmail String?
   contactPhone String?
-  location    String?
-  socialLinks String?  // JSON: { twitter, facebook, linkedin, instagram }
-  userId      String   @unique
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  location     String?
+  socialLinks  String?  // JSON: { twitter, facebook, linkedin, instagram }
+  userId       String   @unique
+  level1Id     String
+  level2Id     String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  level1      ResourceLevel1 @relation(fields: [level1Id], references: [id], onDelete: Restrict)
+  level2      ResourceLevel2 @relation(fields: [level2Id], references: [id], onDelete: Restrict)
   courses     Course[]
   instructors Instructor[]
   announcements Announcement[]
 
   @@index([userId])
+  @@index([level1Id])
+  @@index([level2Id])
 }
 
 model SubscriptionPlan {

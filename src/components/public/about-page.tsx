@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useApiFetch } from "@/hooks/use-api";
 import {
-  Award, Video, FileText, ShieldCheck, Users, Target, ArrowRight, GraduationCap, BookOpen
+  Award, Video, FileText, ShieldCheck, Users, Target, ArrowRight, GraduationCap, BookOpen, CheckCircle2
 } from "lucide-react";
 import { useI18n } from "@/lib/i18n/store";
 
@@ -23,12 +23,12 @@ export function AboutPage() {
   return (
     <div>
       {/* ─────────── Hero ─────────── */}
-      <section className="relative overflow-hidden border-b border-border bg-soft-sage/40">
+      <section className="relative overflow-hidden border-b border-border bg-[#EDF3F2]">
         <div
-          className="pointer-events-none absolute inset-0 -z-10 opacity-90"
+          className="pointer-events-none absolute inset-0 -z-10"
           style={{
             background:
-              "radial-gradient(circle at 80% 20%, rgba(91,84,217,0.12), transparent 55%), radial-gradient(circle at 10% 80%, rgba(91,84,217,0.06), transparent 55%)",
+              "radial-gradient(circle at 80% 20%, rgba(212,156,47,0.18), transparent 52%), radial-gradient(circle at 10% 80%, rgba(56,76,75,0.10), transparent 52%)",
           }}
         />
         <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 py-14 text-center md:py-20">
@@ -128,7 +128,7 @@ export function AboutPage() {
           {[
             { icon: Target, title: t("about.outcomeFocused"), desc: t("about.outcomeFocusedDesc") },
             { icon: ShieldCheck, title: t("about.accountability"), desc: t("about.accountabilityDesc") },
-            { icon: Sparkles, title: t("about.qualityFirst"), desc: t("about.qualityFirstDesc") },
+            { icon: CheckCircle2, title: t("about.qualityFirst"), desc: t("about.qualityFirstDesc") },
           ].map((v) => (
             <Card
               key={v.title}
@@ -147,29 +147,28 @@ export function AboutPage() {
       </section>
 
       {/* ─────────── CTA ─────────── */}
-      <section className="bg-primary text-primary-foreground">
+      <section className="hero-gradient text-primary-foreground border-t border-white/10">
         <div className="mx-auto max-w-7xl px-4 md:px-6 lg:px-8 py-16 text-center md:py-20">
-          <h2 className="font-heading text-2xl font-semibold tracking-tight md:text-[32px]">
+          <h2 className="font-heading text-2xl font-semibold tracking-tight md:text-[32px] text-balance">
             {t("about.startLearningToday")}
           </h2>
-          <p className="mx-auto mt-3 max-w-xl text-sm text-primary-foreground/80 md:text-base">
+          <p className="mx-auto mt-3 max-w-xl text-sm text-[#CFE0DE] md:text-base">
             {t("about.joinThousands")}
           </p>
           <div className="mt-7 flex flex-wrap justify-center gap-3">
             <Button
               size="lg"
-              variant="secondary"
               onClick={() => navigate(["register"])}
-              className="gap-2 h-11 px-6 bg-primary-foreground text-primary hover:bg-primary-foreground/90"
+              className="gap-2 h-11 px-6 bg-[#D49C2F] text-[#1C2827] font-semibold hover:bg-[#C48D23] rounded-full shadow-sm"
             >
               {t("common.getStarted")}
-              <ArrowRight className="h-4 w-4" />
+              <ArrowRight className="h-4 w-4 rtl-mirror" />
             </Button>
             <Button
               size="lg"
               variant="outline"
               onClick={() => navigate(["courses"])}
-              className="h-11 border-primary-foreground/30 bg-transparent px-6 text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground"
+              className="h-11 border-white/25 bg-transparent px-6 text-white hover:bg-white/10 hover:text-white rounded-full"
             >
               {t("public.browseCoursesShort")}
             </Button>

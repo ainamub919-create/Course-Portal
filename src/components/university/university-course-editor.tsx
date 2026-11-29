@@ -51,10 +51,11 @@ import { useI18n } from "@/lib/i18n/store";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { formatDate, formatDateTime, type SubscriptionPlanPublic } from "@/types";
+import { toDownloadUrl, isLocalUploadUrl } from "@/lib/upload-url";
 import {
   ArrowLeft, Plus, Pencil, Trash2, Video as VideoIcon,
   FileText, ClipboardList, Award, Settings, BookOpen, Upload, Eye, EyeOff,
-  ExternalLink, Save, Info,
+  ExternalLink, Download, Save, Info,
   ListChecks, Check, Clock, PlusCircle, X, HelpCircle,
 } from "lucide-react";
 
@@ -1017,13 +1018,14 @@ function MaterialsTab({
                       )}
                     </div>
                     <a
-                      href={m.fileUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                      href={isLocalUploadUrl(m.fileUrl) ? toDownloadUrl(m.fileUrl, m.title) : m.fileUrl}
+                      download={isLocalUploadUrl(m.fileUrl) ? "" : undefined}
+                      target={isLocalUploadUrl(m.fileUrl) ? undefined : "_blank"}
+                      rel={isLocalUploadUrl(m.fileUrl) ? undefined : "noopener noreferrer"}
                       className="text-muted-foreground transition-colors hover:text-accent"
-                      aria-label="Open material"
+                      aria-label={isLocalUploadUrl(m.fileUrl) ? "Download material" : "Open material"}
                     >
-                      <ExternalLink className="h-3.5 w-3.5" />
+                      {isLocalUploadUrl(m.fileUrl) ? <Download className="h-3.5 w-3.5" /> : <ExternalLink className="h-3.5 w-3.5" />}
                     </a>
                     {!readOnly && (
                       <>
@@ -1417,12 +1419,11 @@ function AssignmentsTab({
                 )}
                 {a.fileUrl && (
                   <a
-                    href={a.fileUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                    href={toDownloadUrl(a.fileUrl, a.title)}
+                    download=""
                     className="inline-flex items-center gap-1 text-accent hover:underline"
                   >
-                    <ExternalLink className="h-3 w-3" /> Brief
+                    <Download className="h-3 w-3" /> Brief
                   </a>
                 )}
               </div>
@@ -1683,12 +1684,11 @@ function AssignmentFormDialog({
             {target?.fileUrl && (
               <div className="flex items-center gap-2 text-xs">
                 <a
-                  href={target.fileUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  href={toDownloadUrl(target.fileUrl, target.title)}
+                  download=""
                   className="text-accent hover:underline inline-flex items-center gap-1"
                 >
-                  <ExternalLink className="h-3 w-3" /> Current file
+                  <Download className="h-3 w-3" /> Current file
                 </a>
                 <label className="flex items-center gap-1 text-muted-foreground">
                   <Checkbox checked={clearFile} onCheckedChange={(v) => setClearFile(!!v)} />

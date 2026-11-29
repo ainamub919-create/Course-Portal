@@ -49,6 +49,8 @@
   --color-canvas: var(--canvas);
   --color-warm-white: var(--warm-white);
   --color-muted-bg: var(--muted-bg);
+  --color-gold: var(--gold);
+  --color-gold-foreground: var(--gold-foreground);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -56,100 +58,102 @@
 }
 
 :root {
-  /* ─── Purple Lavender Design System (eCoursie-inspired) ─── */
-  --radius: 0.75rem; /* 12px — generous rounded corners */
+  /* ─── Forest Slate & Amber Gold Design System ─── */
+  --radius: 0.875rem; /* 14px — crisp rounded containers */
 
   /* Backgrounds & surfaces */
-  --background: #F4F3FA;       /* Soft lavender-white canvas */
-  --foreground: #2E2C3A;       /* Dark charcoal text */
-  --card: #FFFFFF;             /* Pure White cards */
-  --card-foreground: #2E2C3A;
+  --background: #EDF3F2;       /* Soft sage-mist canvas */
+  --foreground: #1E2B2A;       /* Deep forest-charcoal ink */
+  --card: #FFFFFF;             /* Pure crisp white cards */
+  --card-foreground: #1E2B2A;
   --popover: #FFFFFF;
-  --popover-foreground: #2E2C3A;
+  --popover-foreground: #1E2B2A;
 
   /* Brand colours */
-  --primary: #5B54D9;          /* Brand Purple — primary actions, buttons, headings */
+  --primary: #384C4B;          /* Deep Forest-Slate — primary structural surface & ink */
   --primary-foreground: #FFFFFF;
-  --secondary: #EEEDFB;       /* Light lavender surface */
-  --secondary-foreground: #5B54D9;
-  --muted: #F0EFF8;           /* Very light lavender muted */
-  --muted-foreground: #8E8D96;/* Gray secondary text */
-  --accent: #5B54D9;          /* Same purple as accent */
+  --secondary: #E3ECEB;        /* Soft sage-mist tint */
+  --secondary-foreground: #2B3B3A;
+  --muted: #E6EFEE;            /* Muted sage well */
+  --muted-foreground: #596B69; /* High-contrast sage-slate secondary ink */
+  --accent: #B37E18;           /* Accessible Warm Amber-Gold ink/icon accent on light surfaces */
   --accent-foreground: #FFFFFF;
 
   /* Extended palette tokens */
-  --deep-forest: #5B54D9;     /* Keep token name but purple value */
-  --primary-sage: #5B54D9;    /* Keep token name but purple value */
-  --soft-sage: #EEEDFB;       /* Light lavender (was soft sage) */
-  --canvas: #F4F3FA;
+  --deep-forest: #384C4B;      /* Sidebar & dark analytics panel base */
+  --primary-sage: #2E7D5B;     /* Emerald sage */
+  --soft-sage: #E3ECEB;        /* Soft sage-mist surface */
+  --canvas: #EDF3F2;
   --warm-white: #FFFFFF;
-  --muted-bg: #F0EFF8;
-  --info: #668BAA;
+  --muted-bg: #E6EFEE;
+  --gold: #D49C2F;             /* Bright warm amber-gold for buttons & dark-panel accents */
+  --gold-foreground: #1C2827;  /* Crisp forest-charcoal text on bright gold */
+  --info: #4D7472;
 
   /* Status colours */
-  --destructive: #E0708A;     /* Soft pink-red */
-  --success: #43866A;
+  --destructive: #C94A4A;      /* Crisp crimson-coral */
+  --success: #2E7D5B;          /* Forest emerald */
   --success-foreground: #FFFFFF;
-  --warning: #D9A441;
+  --warning: #B87D16;          /* Deep amber */
   --warning-foreground: #FFFFFF;
 
   /* Borders & inputs */
-  --border: #E8E8EC;          /* Very light gray border */
-  --input: #E8E8EC;
-  --ring: #5B54D9;            /* Purple ring */
+  --border: #DCE5E4;           /* Hairline sage-slate border */
+  --input: #DCE5E4;
+  --ring: #384C4B;             /* Forest-slate focus ring */
 
-  /* Charts — purple and pastel tones */
-  --chart-1: #5B54D9;  /* Brand Purple */
-  --chart-2: #C77FE0;  /* Orchid */
-  --chart-3: #E0708A;  /* Pink */
-  --chart-4: #D9A441;  /* Warning */
-  --chart-5: #43866A;  /* Success */
+  /* Charts — amber gold, forest slate & emerald sage tones */
+  --chart-1: #D49C2F;  /* Amber Gold */
+  --chart-2: #384C4B;  /* Deep Forest Slate */
+  --chart-3: #2E7D5B;  /* Emerald Sage */
+  --chart-4: #6B908E;  /* Teal Mist */
+  --chart-5: #E6BC5C;  /* Light Gold */
 
   /* Sidebar */
-  --sidebar: #5B54D9;         /* Purple sidebar */
+  --sidebar: #3D5250;          /* Deep Forest-Slate sidebar */
   --sidebar-foreground: #FFFFFF;
-  --sidebar-primary: #FFFFFF;
-  --sidebar-primary-foreground: #5B54D9;
-  --sidebar-accent: rgba(255,255,255,0.15); /* Translucent white for active */
-  --sidebar-accent-foreground: #FFFFFF;
-  --sidebar-border: rgba(255,255,255,0.1);
-  --sidebar-ring: #5B54D9;
+  --sidebar-primary: #D49C2F;  /* Amber-gold icon highlight */
+  --sidebar-primary-foreground: #1C2827;
+  --sidebar-accent: #EDF3F2;   /* Curved canvas-matched active pill */
+  --sidebar-accent-foreground: #2B3B3A;
+  --sidebar-border: rgba(255,255,255,0.10);
+  --sidebar-ring: #D49C2F;
 }
 
 .dark {
-  --background: #1A1825;
-  --foreground: #E8E7F0;
-  --card: #252335;
-  --card-foreground: #E8E7F0;
-  --popover: #252335;
-  --popover-foreground: #E8E7F0;
-  --primary: #7B73E9;
-  --primary-foreground: #FFFFFF;
-  --secondary: #2D2B40;
-  --secondary-foreground: #E8E7F0;
-  --muted: #2D2B40;
-  --muted-foreground: #9594A0;
-  --accent: #7B73E9;
-  --accent-foreground: #FFFFFF;
-  --destructive: #E0708A;
-  --border: rgba(255,255,255,0.08);
-  --input: rgba(255,255,255,0.12);
-  --ring: #7B73E9;
-  --success: #43866A;
-  --warning: #D9A441;
-  --chart-1: #7B73E9;
-  --chart-2: #C77FE0;
-  --chart-3: #E0708A;
-  --chart-4: #D9A441;
-  --chart-5: #43866A;
-  --sidebar: #252335;
-  --sidebar-foreground: #E8E7F0;
-  --sidebar-primary: #E8E7F0;
-  --sidebar-primary-foreground: #252335;
-  --sidebar-accent: #2D2B40;
-  --sidebar-accent-foreground: #E8E7F0;
+  --background: #1A2423;
+  --foreground: #ECF2F1;
+  --card: #243231;
+  --card-foreground: #ECF2F1;
+  --popover: #243231;
+  --popover-foreground: #ECF2F1;
+  --primary: #D49C2F;
+  --primary-foreground: #1C2827;
+  --secondary: #2D3E3C;
+  --secondary-foreground: #ECF2F1;
+  --muted: #2D3E3C;
+  --muted-foreground: #9EB0AE;
+  --accent: #E0AD42;
+  --accent-foreground: #1C2827;
+  --destructive: #E06C6C;
+  --border: rgba(255,255,255,0.10);
+  --input: rgba(255,255,255,0.14);
+  --ring: #D49C2F;
+  --success: #469B75;
+  --warning: #E0AD42;
+  --chart-1: #E0AD42;
+  --chart-2: #5CC298;
+  --chart-3: #83A8A6;
+  --chart-4: #E8C56E;
+  --chart-5: #384C4B;
+  --sidebar: #1F2C2B;
+  --sidebar-foreground: #ECF2F1;
+  --sidebar-primary: #E0AD42;
+  --sidebar-primary-foreground: #1C2827;
+  --sidebar-accent: #2D3E3C;
+  --sidebar-accent-foreground: #ECF2F1;
   --sidebar-border: rgba(255,255,255,0.08);
-  --sidebar-ring: #7B73E9;
+  --sidebar-ring: #E0AD42;
 }
 
 @layer base {
@@ -180,36 +184,36 @@
 
 /* ─── Premium component polish layer ─── */
 @layer components {
-  /* Enhanced card with hover elevation + colored shadow */
+  /* Enhanced card with subtle slate shadow */
   .card-elevated {
-    box-shadow: 0 1px 3px rgba(91, 84, 217, 0.04), 0 1px 2px rgba(91, 84, 217, 0.02);
+    box-shadow: 0 2px 10px rgba(56, 76, 75, 0.05), 0 1px 2px rgba(56, 76, 75, 0.03);
     transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
   }
   .card-elevated:hover {
-    box-shadow: 0 8px 24px rgba(91, 84, 217, 0.08), 0 2px 8px rgba(91, 84, 217, 0.04);
+    box-shadow: 0 10px 26px rgba(56, 76, 75, 0.09), 0 2px 8px rgba(56, 76, 75, 0.04);
     transform: translateY(-2px);
   }
 
-  /* Premium card with accent border glow on hover */
+  /* Premium card with amber/slate highlight on hover */
   .card-glow {
     transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-    box-shadow: 0 1px 3px rgba(91, 84, 217, 0.04);
+    box-shadow: 0 2px 8px rgba(56, 76, 75, 0.04);
   }
   .card-glow:hover {
-    box-shadow: 0 12px 32px rgba(91, 84, 217, 0.10), 0 4px 12px rgba(91, 84, 217, 0.05);
-    border-color: rgba(91, 84, 217, 0.3);
-    transform: translateY(-3px);
+    box-shadow: 0 12px 30px rgba(56, 76, 75, 0.10), 0 4px 10px rgba(212, 156, 47, 0.08);
+    border-color: rgba(212, 156, 47, 0.45);
+    transform: translateY(-2px);
   }
 
-  /* Glassmorphism panel */
+  /* Crisp surface panel */
   .glass-panel {
     background: #ffffff;
     border: 1px solid var(--border);
   }
 
-  /* Gradient hero background */
+  /* Deep Forest-Slate hero & featured analytics panel */
   .hero-gradient {
-    background: linear-gradient(135deg, var(--primary) 0%, var(--primary) 50%, color-mix(in srgb, var(--accent) 30%, var(--primary)) 100%);
+    background: linear-gradient(135deg, #3D5250 0%, #344746 55%, #2B3B3A 100%);
     position: relative;
     overflow: hidden;
   }
@@ -217,14 +221,14 @@
     content: "";
     position: absolute;
     inset: 0;
-    background: radial-gradient(circle at 80% 20%, rgba(91, 84, 217, 0.3), transparent 50%),
-                radial-gradient(circle at 20% 80%, rgba(255, 255, 255, 0.08), transparent 40%);
+    background: radial-gradient(circle at 86% 18%, rgba(212, 156, 47, 0.22), transparent 48%),
+                radial-gradient(circle at 12% 85%, rgba(255, 255, 255, 0.07), transparent 45%);
     pointer-events: none;
   }
 
   /* Gradient text for headings */
   .gradient-text {
-    background: linear-gradient(135deg, var(--primary), var(--accent));
+    background: linear-gradient(135deg, #384C4B, #B37E18);
     -webkit-background-clip: text;
     background-clip: text;
     -webkit-text-fill-color: transparent;
@@ -352,7 +356,7 @@
   }
   @keyframes page-in {
     from { opacity: 0; transform: translateY(8px); }
-    to { opacity: 1; transform: translateY(0); }
+    to { opacity: 1; transform: none; }
   }
 
   /* Hover lift */
@@ -411,15 +415,24 @@
 
   /* Premium shadow */
   .shadow-premium {
-    box-shadow: 0 2px 8px rgba(91, 84, 217, 0.04), 0 1px 3px rgba(91, 84, 217, 0.02);
+    box-shadow: 0 2px 8px rgba(56, 76, 75, 0.05), 0 1px 3px rgba(56, 76, 75, 0.03);
   }
   .shadow-premium-hover:hover {
-    box-shadow: 0 8px 24px rgba(91, 84, 217, 0.08), 0 2px 8px rgba(91, 84, 217, 0.04);
+    box-shadow: 0 10px 26px rgba(56, 76, 75, 0.09), 0 2px 8px rgba(56, 76, 75, 0.04);
+  }
+
+  /* Subtle dotted matrix surface for dark forest analytics panels */
+  .forest-analytics-panel {
+    background-color: #384C4B;
+    background-image:
+      radial-gradient(circle at 85% 15%, rgba(212, 156, 47, 0.14), transparent 45%),
+      radial-gradient(rgba(255, 255, 255, 0.09) 1px, transparent 1px);
+    background-size: 100% 100%, 16px 16px;
   }
 
   /* Icon container with gradient */
   .icon-gradient {
-    background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 15%, transparent), color-mix(in srgb, var(--primary) 10%, transparent));
+    background: linear-gradient(135deg, color-mix(in srgb, var(--gold) 16%, transparent), color-mix(in srgb, var(--primary) 10%, transparent));
   }
 
   /* Smooth accordion */

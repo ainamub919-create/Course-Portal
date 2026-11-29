@@ -41,7 +41,8 @@ import {
   DrawerTitle,
 } from "@/components/ui/drawer";
 import { EmptyState } from "@/components/shared/empty-state";
-import { useApiFetch, apiPost, apiUpload, authFetch } from "@/hooks/use-api";
+import { UniversityLogo } from "@/components/shared/university-badge";
+import { useApiFetch, apiPost, apiUpload } from "@/hooks/use-api";
 import { useAppStore } from "@/stores/app-store";
 import { useI18n } from "@/lib/i18n/store";
 import { toast } from "@/hooks/use-toast";
@@ -320,28 +321,27 @@ function UniversityCard({
       {/* Banner / logo header */}
       <button
         onClick={onView}
-        className="relative h-24 overflow-hidden bg-gradient-to-br from-primary via-primary to-[#2A3F35] text-left"
+        className="relative h-24 overflow-hidden bg-gradient-to-br from-[#3D5250] via-[#384C4B] to-[#2B3B3A] text-start"
         aria-label={`View ${university.name} details`}
       >
         <div
-          className="absolute inset-0 opacity-30"
+          className="pointer-events-none absolute inset-0 opacity-35"
           style={{
             backgroundImage:
-              "radial-gradient(circle at 20% 50%, rgba(120,151,134,0.55), transparent 55%), radial-gradient(circle at 80% 20%, rgba(252,252,250,0.12), transparent 45%)",
+              "radial-gradient(circle at 20% 50%, rgba(212,156,47,0.36), transparent 55%), radial-gradient(circle at 80% 20%, rgba(255,255,255,0.12), transparent 45%)",
           }}
         />
         <div className="relative flex h-full items-center gap-3 p-4">
-          {university.logo ? (
-            <img
-              src={university.logo}
-              alt={`${university.name} logo`}
-              className="h-14 w-14 rounded-lg bg-background object-contain p-1 ring-1 ring-background/30 shadow-sm"
-            />
-          ) : (
-            <div className="flex h-14 w-14 items-center justify-center rounded-lg bg-background/95 text-primary font-heading text-lg font-bold shadow-sm">
-              {initials || <GraduationCap className="h-6 w-6" />}
-            </div>
-          )}
+          <UniversityLogo
+            src={university.logo}
+            alt={`${university.name} logo`}
+            className="h-14 w-14 rounded-lg bg-background object-contain p-1 ring-1 ring-background/30 shadow-sm"
+            fallback={
+              <div className="flex h-14 w-14 items-center justify-center rounded-lg bg-background/95 text-primary font-heading text-lg font-bold shadow-sm">
+                {initials || <GraduationCap className="h-6 w-6" />}
+              </div>
+            }
+          />
           <div className="min-w-0 flex-1">
             <Badge className="border-0 bg-primary-foreground/15 text-primary-foreground backdrop-blur">
               <Building2 className="h-3 w-3 mr-1" /> {t("common.university")}
@@ -724,29 +724,28 @@ function UniversityDetailDrawer({
               <>
                 {/* Header card */}
                 <Card className="overflow-hidden border-border p-0">
-                  <div className="relative h-24 bg-gradient-to-br from-primary via-primary to-[#2A3F35]">
+                  <div className="relative h-24 bg-gradient-to-br from-[#3D5250] via-[#384C4B] to-[#2B3B3A]">
                     <div
-                      className="absolute inset-0 opacity-30"
+                      className="pointer-events-none absolute inset-0 opacity-35"
                       style={{
                         backgroundImage:
-                          "radial-gradient(circle at 20% 50%, rgba(120,151,134,0.55), transparent 55%), radial-gradient(circle at 80% 20%, rgba(252,252,250,0.12), transparent 45%)",
+                          "radial-gradient(circle at 20% 50%, rgba(212,156,47,0.36), transparent 55%), radial-gradient(circle at 80% 20%, rgba(255,255,255,0.12), transparent 45%)",
                       }}
                     />
                   </div>
                   <div className="relative -mt-10 px-5 pb-5">
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
                       <div className="flex items-end gap-3">
-                        {university.logo ? (
-                          <img
-                            src={university.logo}
-                            alt={`${university.name} logo`}
-                            className="h-20 w-20 rounded-xl bg-background object-contain p-1.5 ring-2 ring-background shadow-sm"
-                          />
-                        ) : (
-                          <div className="flex h-20 w-20 items-center justify-center rounded-xl bg-background text-primary font-heading text-2xl font-bold ring-2 ring-background shadow-sm">
-                            {initials || <GraduationCap className="h-7 w-7" />}
-                          </div>
-                        )}
+                        <UniversityLogo
+                          src={university.logo}
+                          alt={`${university.name} logo`}
+                          className="h-20 w-20 rounded-xl bg-background object-contain p-1.5 ring-2 ring-background shadow-sm"
+                          fallback={
+                            <div className="flex h-20 w-20 items-center justify-center rounded-xl bg-background text-primary font-heading text-2xl font-bold ring-2 ring-background shadow-sm">
+                              {initials || <GraduationCap className="h-7 w-7" />}
+                            </div>
+                          }
+                        />
                         <div className="pb-1">
                           <Badge className="gap-1">
                             <Building2 className="h-3 w-3" /> {t("admin.universityPartner")}

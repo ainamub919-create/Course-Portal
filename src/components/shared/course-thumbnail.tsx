@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { PlayCircle } from "lucide-react";
 
 /**
@@ -53,13 +54,25 @@ export function CourseThumbnail({
   className = "",
   showPlayOverlay = false,
 }: CourseThumbnailProps) {
+  const [thumbFailed, setThumbFailed] = useState(false);
+  const [ytFailed, setYtFailed] = useState(false);
+
+  useEffect(() => {
+    setThumbFailed(false);
+  }, [thumbnail]);
+
+  useEffect(() => {
+    setYtFailed(false);
+  }, [firstVideoUrl]);
+
   // 1. Use image thumbnail if available
-  if (thumbnail) {
+  if (thumbnail && !thumbFailed) {
     return (
       <div className={`relative overflow-hidden ${className}`}>
         <img
           src={thumbnail}
           alt={alt}
+          onError={() => setThumbFailed(true)}
           className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
         />
         {showPlayOverlay && (
@@ -72,7 +85,7 @@ export function CourseThumbnail({
   }
 
   // 2. Try YouTube thumbnail for YouTube videos
-  if (firstVideoSource === "YOUTUBE" && firstVideoUrl) {
+  if (firstVideoSource === "YOUTUBE" && firstVideoUrl && !ytFailed) {
     const ytThumb = getYouTubeThumbnail(firstVideoUrl);
     if (ytThumb) {
       return (
@@ -80,6 +93,7 @@ export function CourseThumbnail({
           <img
             src={ytThumb}
             alt={alt}
+            onError={() => setYtFailed(true)}
             className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
           />
           {showPlayOverlay && (

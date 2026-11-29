@@ -11,18 +11,38 @@ import { useI18n } from "@/lib/i18n/store";
 import { formatDateTime } from "@/types";
 import {
   BookOpen, Award, ClipboardList, Video, FileText, Inbox,
-  TrendingUp, ArrowRight, PlusCircle, Sparkles, UserCog,
+  TrendingUp, ArrowRight, PlusCircle, CalendarDays, UserCog,
+  Users, RefreshCw, BarChart3, CheckCircle2,
 } from "lucide-react";
+import {
+  DarkForestPerformanceChart,
+  InteractiveDonutPanel,
+} from "@/components/shared/interactive-charts";
 
 interface OverviewData {
   totalCourses: number;
   totalPublishedCourses: number;
+  totalDraftCourses?: number;
   totalVideoLessons: number;
   pendingReviews: number;
   totalCertificatesIssued: number;
   totalAssignments: number;
   totalSubmittedAssignments: number;
   totalStudents: number;
+  submissionBreakdown?: {
+    pending: number;
+    reviewed: number;
+    passed: number;
+    failed: number;
+  };
+  courseMetrics?: {
+    id: string;
+    title: string;
+    lessons: number;
+    assignments: number;
+    certificates: number;
+    isPublished: boolean;
+  }[];
   recentSubmissions: {
     id: string;
     studentName: string;
@@ -40,37 +60,78 @@ interface OverviewData {
   }[];
 }
 
+const CHART_FOREST = "#384C4B";
+const CHART_TEAL = "#6B908E";
+const CHART_SUCCESS = "#2E7D5B";
+const CHART_GOLD = "#D49C2F";
+const CHART_BRIGHT_GOLD = "#E0AC40";
+const CHART_MINT = "#5CC298";
+const CHART_LIGHT_TEAL = "#93B5B3";
+
 export function UniversityOverview() {
   const { t } = useI18n();
   const navigate = useAppStore((s) => s.navigate);
   const user = useAppStore((s) => s.user);
-  const { data, loading, error } = useApiFetch<OverviewData>("/api/university/overview");
+  const { data, loading, error, refetch } = useApiFetch<OverviewData>("/api/university/overview");
+
+  const draftCourses = data
+    ? (data.totalDraftCourses ?? Math.max(0, data.totalCourses - data.totalPublishedCourses))
+    : 0;
+
+  const reviewedCount = data?.submissionBreakdown
+    ? data.submissionBreakdown.reviewed +
+      data.submissionBreakdown.passed +
+      data.submissionBreakdown.failed
+    : Math.max(0, (data?.totalSubmittedAssignments ?? 0) - (data?.pendingReviews ?? 0));
+
+  const statusDistribution = data
+    ? [
+        { name: t("common.published"), value: data.totalPublishedCourses, color: CHART_FOREST },
+        { name: t("common.draft"), value: draftCourses, color: CHART_TEAL },
+        { name: t("dashboard.pendingReviews"), value: data.submissionBreakdown?.pending ?? data.pendingReviews, color: CHART_GOLD },
+        { name: t("common.completed"), value: reviewedCount, color: CHART_SUCCESS },
+      ]
+    : [];
+
+  const totalDistribution = statusDistribution.reduce((sum, item) => sum + item.value, 0);
+  const hasCourseMetrics = Boolean(data?.courseMetrics && data.courseMetrics.length > 0);
+
+  const baselineSummaryData = data
+    ? [
+        { title: t("common.courses"), fullName: t("common.courses"), count: data.totalCourses },
+        { title: t("common.lessons"), fullName: t("common.lessons"), count: data.totalVideoLessons },
+        { title: t("common.assignments"), fullName: t("common.assignments"), count: data.totalAssignments },
+        { title: t("common.submissions"), fullName: t("common.submissions"), count: data.totalSubmittedAssignments },
+        { title: t("common.students"), fullName: t("common.students"), count: data.totalStudents },
+        { title: t("common.certificate"), fullName: t("common.certificate"), count: data.totalCertificatesIssued },
+      ]
+    : [];
 
   return (
     <div className="space-y-6">
-      {/* Premium welcome header */}
-      <div className="hero-gradient relative overflow-hidden rounded-lg border border-primary/20 p-6 text-primary-foreground shadow-sm">
+      {/* Header */}
+      <div className="hero-gradient relative overflow-hidden rounded-2xl border border-white/10 p-6 text-white shadow-[0_8px_24px_rgba(43,59,58,0.14)]">
         <div
-          className="absolute inset-0 opacity-25"
+          className="absolute inset-0 opacity-40"
           style={{
             backgroundImage:
-              "radial-gradient(circle at 20% 50%, rgba(120,151,134,0.45), transparent 55%), radial-gradient(circle at 85% 15%, rgba(252,252,250,0.14), transparent 45%), radial-gradient(circle at 70% 90%, rgba(67,134,106,0.35), transparent 50%)",
+              "radial-gradient(circle at 85% 20%, rgba(212,156,47,0.30), transparent 48%), radial-gradient(circle at 15% 85%, rgba(92,194,152,0.16), transparent 45%)",
           }}
         />
         <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-primary-foreground/70">
-              {t("dashboard.adminConsole")}
+            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#E5B349]">
+              {user?.role === "INSTRUCTOR" ? t("common.instructor") : t("common.university")}
             </p>
-            <h2 className="font-heading mt-1 text-2xl font-bold tracking-tight sm:text-[28px]">
-              {t("dashboard.welcome")}, {user?.universityName || t("common.university")}
+            <h2 className="font-heading mt-1 text-2xl font-bold tracking-tight text-white sm:text-[28px]">
+              {t("dashboard.welcome")}, {user?.universityName || user?.name || t("common.university")}
             </h2>
-            <p className="mt-1.5 text-sm text-primary-foreground/75 max-w-md">
+            <p className="mt-1.5 text-sm text-[#CFE0DE] max-w-md">
               {t("dashboard.snapshot")}
             </p>
           </div>
-          <Badge className="self-start gap-1.5 border-primary-foreground/20 bg-primary-foreground/10 px-3 py-1.5 text-xs font-medium text-primary-foreground backdrop-blur">
-            <Sparkles className="h-3.5 w-3.5" />
+          <Badge className="self-start gap-1.5 border-[#D49C2F]/35 bg-[#2B3B3A]/80 px-3.5 py-1.5 text-xs font-medium text-[#E5B349] backdrop-blur">
+            <CalendarDays className="h-3.5 w-3.5" />
             {new Date().toLocaleDateString("en-GB", {
               weekday: "long",
               day: "numeric",
@@ -88,6 +149,11 @@ export function UniversityOverview() {
           icon={<TrendingUp className="h-5 w-5" />}
           title={t("common.error")}
           description={error}
+          action={
+            <Button onClick={refetch} className="gap-2">
+              <RefreshCw className="h-4 w-4" /> {t("common.retry")}
+            </Button>
+          }
         />
       ) : data ? (
         <>
@@ -97,15 +163,15 @@ export function UniversityOverview() {
               icon={<BookOpen className="h-5 w-5" />}
               label={t("dashboard.totalCourses")}
               value={data.totalCourses}
-              hint={`${data.totalPublishedCourses} ${t("common.published")}`}
-              tone="navy"
+              hint={`${data.totalPublishedCourses} ${t("common.published")} · ${draftCourses} ${t("common.draft")}`}
+              tone="primary"
             />
             <PremiumStatCard
               icon={<Video className="h-5 w-5" />}
               label={t("dashboard.totalVideoLessons")}
               value={data.totalVideoLessons}
               hint={t("courses.publishedLessons")}
-              tone="teal"
+              tone="soft"
             />
             <PremiumStatCard
               icon={<ClipboardList className="h-5 w-5" />}
@@ -124,10 +190,109 @@ export function UniversityOverview() {
             />
           </div>
 
+          {/* Compact Data Summary Strip */}
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <SummaryTile
+              icon={<BookOpen className="h-4 w-4 text-primary" />}
+              label={t("common.courses")}
+              primary={`${data.totalPublishedCourses} ${t("common.published")}`}
+              secondary={`${draftCourses} ${t("common.draft")}`}
+            />
+            <SummaryTile
+              icon={<Users className="h-4 w-4 text-primary" />}
+              label={t("dashboard.activeLearners")}
+              primary={`${data.totalStudents} ${t("common.students")}`}
+              secondary={`${data.totalVideoLessons} ${t("common.lessons")}`}
+            />
+            <SummaryTile
+              icon={<ClipboardList className="h-4 w-4 text-warning" />}
+              label={t("common.assignments")}
+              primary={`${data.totalAssignments} ${t("common.assignments")}`}
+              secondary={`${data.totalSubmittedAssignments} ${t("common.submissions")}`}
+            />
+            <SummaryTile
+              icon={<CheckCircle2 className="h-4 w-4 text-success" />}
+              label={t("common.certificateManagement")}
+              primary={`${data.totalCertificatesIssued} ${t("common.verified")}`}
+              secondary={`${reviewedCount} ${t("common.submissions")}`}
+            />
+          </div>
+
+          {/* Interactive Analytics Charts Row */}
+          <div className="grid gap-4 lg:grid-cols-5">
+            <DarkForestPerformanceChart
+              className="lg:col-span-3"
+              title={t("dashboard.coursePerformance")}
+              subtitle={
+                hasCourseMetrics
+                  ? `${t("common.lessons")}, ${t("common.assignments")} & ${t("common.certificateManagement")}`
+                  : t("dashboard.snapshot")
+              }
+              data={
+                hasCourseMetrics
+                  ? (data.courseMetrics || []).map((c) => ({
+                      ...c,
+                      fullName: c.title,
+                      title: c.title.length > 16 ? `${c.title.slice(0, 16)}…` : c.title,
+                    }))
+                  : baselineSummaryData
+              }
+              xKey="title"
+              series={
+                hasCourseMetrics
+                  ? [
+                      {
+                        key: "lessons",
+                        label: t("common.lessons"),
+                        color: CHART_BRIGHT_GOLD,
+                        totalHint: data.totalVideoLessons,
+                      },
+                      {
+                        key: "assignments",
+                        label: t("common.assignments"),
+                        color: CHART_LIGHT_TEAL,
+                        totalHint: data.totalAssignments,
+                      },
+                      {
+                        key: "certificates",
+                        label: t("common.certificateManagement"),
+                        color: CHART_MINT,
+                        totalHint: data.totalCertificatesIssued,
+                      },
+                    ]
+                  : [
+                      {
+                        key: "count",
+                        label: t("common.overview"),
+                        color: CHART_BRIGHT_GOLD,
+                      },
+                    ]
+              }
+              footerRight={`${data.totalCourses} ${t("common.courses")}`}
+              actionLabel={t("common.analytics")}
+              onAction={() => navigate(["university", "course-analytics"])}
+            />
+
+            <InteractiveDonutPanel
+              className="lg:col-span-2"
+              title={`${t("courses.courseStatus")} & ${t("common.submissions")}`}
+              subtitle={
+                totalDistribution > 0
+                  ? `${totalDistribution.toLocaleString()} ${t("common.results")}`
+                  : t("empty.noData")
+              }
+              segments={statusDistribution}
+              centerValue={data.totalCourses}
+              centerLabel={t("common.courses")}
+              emptyLabel={t("empty.noData")}
+              legendCols={2}
+            />
+          </div>
+
           {/* Recent activity + quick actions row */}
           <div className="grid gap-4 lg:grid-cols-3">
             {/* Recent submissions */}
-            <Card className="overflow-hidden rounded-lg border-border bg-card shadow-sm lg:col-span-2">
+            <Card className="overflow-hidden border-border bg-card shadow-sm lg:col-span-2">
               <div className="flex items-center justify-between border-b border-border p-5">
                 <div className="flex items-center gap-2.5">
                   <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-warning/15 text-warning">
@@ -143,10 +308,10 @@ export function UniversityOverview() {
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="gap-1 text-xs text-muted-foreground hover:text-accent"
+                  className="gap-1 text-xs text-muted-foreground hover:text-primary"
                   onClick={() => navigate(["university", "submissions"])}
                 >
-                  {t("common.viewAll")} <ArrowRight className="h-3 w-3" />
+                  {t("common.viewAll")} <ArrowRight className="h-3 w-3 rtl-mirror" />
                 </Button>
               </div>
               <div className="p-2">
@@ -172,7 +337,7 @@ export function UniversityOverview() {
                             {s.assignmentTitle} · {s.courseTitle}
                           </p>
                         </div>
-                        <span className="text-[11px] text-muted-foreground whitespace-nowrap">
+                        <span className="text-[11px] text-muted-foreground whitespace-nowrap tabular-nums">
                           {formatDateTime(s.submittedAt)}
                         </span>
                       </li>
@@ -183,7 +348,7 @@ export function UniversityOverview() {
             </Card>
 
             {/* Quick actions card */}
-            <Card className="border-dashed rounded-lg border-border bg-card/50 shadow-sm">
+            <Card className="border-dashed border-border bg-card/50 shadow-sm">
               <CardContent className="p-5">
                 <div className="flex items-center gap-2">
                   <h3 className="font-heading text-sm font-semibold text-foreground">
@@ -233,10 +398,10 @@ export function UniversityOverview() {
           </div>
 
           {/* Recent courses */}
-          <Card className="overflow-hidden rounded-lg border-border bg-card shadow-sm">
+          <Card className="overflow-hidden border-border bg-card shadow-sm">
             <div className="flex items-center justify-between border-b border-border p-5">
               <div className="flex items-center gap-2.5">
-                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent/10 text-accent">
+                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
                   <BookOpen className="h-4 w-4" />
                 </div>
                 <div>
@@ -249,10 +414,10 @@ export function UniversityOverview() {
               <Button
                 variant="ghost"
                 size="sm"
-                className="gap-1 text-xs text-muted-foreground hover:text-accent"
+                className="gap-1 text-xs text-muted-foreground hover:text-primary"
                 onClick={() => navigate(["university", "courses"])}
               >
-                {t("common.viewAll")} <ArrowRight className="h-3 w-3" />
+                {t("common.viewAll")} <ArrowRight className="h-3 w-3 rtl-mirror" />
               </Button>
             </div>
             <div className="p-2">
@@ -283,7 +448,7 @@ export function UniversityOverview() {
                       </div>
                       <div className="min-w-0 flex-1">
                         <p className="text-sm font-medium text-foreground truncate">{c.title}</p>
-                        <p className="text-xs text-muted-foreground">
+                        <p className="text-xs text-muted-foreground tabular-nums">
                           {formatDateTime(c.createdAt)}
                         </p>
                       </div>
@@ -300,7 +465,7 @@ export function UniversityOverview() {
                         className="h-8 gap-1 text-xs"
                         onClick={() => navigate(["university", "courses", c.id])}
                       >
-                        {t("common.manage")} <ArrowRight className="h-3 w-3" />
+                        {t("common.manage")} <ArrowRight className="h-3 w-3 rtl-mirror" />
                       </Button>
                     </li>
                   ))}
@@ -311,6 +476,37 @@ export function UniversityOverview() {
         </>
       ) : null}
     </div>
+  );
+}
+
+function SummaryTile({
+  icon,
+  label,
+  primary,
+  secondary,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  primary: string;
+  secondary: string;
+}) {
+  return (
+    <Card className="border-border bg-card p-3.5 shadow-sm">
+      <div className="flex items-center gap-3 min-w-0">
+        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-secondary text-primary shrink-0">
+          {icon}
+        </div>
+        <div className="min-w-0">
+          <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground truncate">
+            {label}
+          </p>
+          <p className="font-heading text-sm font-semibold text-foreground tabular-nums truncate">
+            {primary}
+          </p>
+          <p className="text-[11px] text-muted-foreground tabular-nums truncate">{secondary}</p>
+        </div>
+      </div>
+    </Card>
   );
 }
 
@@ -326,12 +522,12 @@ function PremiumStatCard({
   label: string;
   value: number;
   hint?: string;
-  tone: "navy" | "teal" | "amber" | "green";
+  tone: "primary" | "soft" | "amber" | "green";
   urgent?: boolean;
 }) {
   const toneClasses = {
-    navy: "bg-primary/10 text-primary",
-    teal: "bg-accent/10 text-accent",
+    primary: "bg-primary/10 text-primary",
+    soft: "bg-secondary text-primary",
     amber: "bg-warning/15 text-warning",
     green: "bg-success/15 text-success",
   };
@@ -339,7 +535,7 @@ function PremiumStatCard({
 
   return (
     <Card
-      className={`group card-glow overflow-hidden rounded-lg border-border bg-card p-4 sm:p-5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${borderClass}`}
+      className={`group card-glow overflow-hidden border-border bg-card p-4 sm:p-5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${borderClass}`}
     >
       <div className="flex flex-col gap-3 min-w-0">
         <div
@@ -348,7 +544,7 @@ function PremiumStatCard({
           {icon}
         </div>
         <div className="min-w-0">
-          <p className="animate-count font-heading text-xl sm:text-2xl lg:text-[28px] font-bold text-foreground leading-none tracking-tight">
+          <p className="animate-count font-heading text-xl sm:text-2xl lg:text-[28px] font-bold text-foreground leading-none tracking-tight tabular-nums">
             {value.toLocaleString()}
           </p>
           <p className="mt-1.5 text-[13px] font-medium text-foreground/90 truncate">{label}</p>
@@ -372,10 +568,10 @@ function QuickActionButton({
     <Button
       variant="outline"
       size="sm"
-      className="hover-lift h-9 w-full justify-start gap-2 border-border bg-card transition-all duration-200 hover:border-accent/30 hover:bg-soft-sage/40"
+      className="hover-lift h-9 w-full justify-start gap-2 border-border bg-card transition-all duration-200 hover:border-primary/30 hover:bg-secondary/50"
       onClick={onClick}
     >
-      <span className="text-accent">{icon}</span>
+      <span className="text-primary">{icon}</span>
       {label}
     </Button>
   );
@@ -392,6 +588,16 @@ function OverviewSkeleton() {
             <Skeleton className="h-3 w-24" />
           </Card>
         ))}
+      </div>
+      <div className="grid gap-4 lg:grid-cols-5">
+        <Card className="lg:col-span-3 p-5">
+          <Skeleton className="h-5 w-40 mb-4" />
+          <Skeleton className="h-[250px] w-full" />
+        </Card>
+        <Card className="lg:col-span-2 p-5">
+          <Skeleton className="h-5 w-40 mb-4" />
+          <Skeleton className="h-[215px] w-full" />
+        </Card>
       </div>
       <div className="grid gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2 p-5">

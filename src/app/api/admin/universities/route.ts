@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { ensureLearningResourcesSchema } from "@/lib/ensure-learning-resources";
 import { requireAdmin, handleAuthError, errorResponse } from "@/lib/auth";
 import { hashPassword } from "@/lib/auth/server";
 import {
@@ -10,26 +11,37 @@ import {
 
 /**
  * GET /api/admin/universities
- * List all universities with course counts and email of the linked user.
+ * List all universities/institutes with course counts, linked user email,
+ * and Learning Resources hierarchy (level1 / level2).
  */
 export async function GET(req: Request) {
   try {
     await requireAdmin();
+    await ensureLearningResourcesSchema(db);
     const url = new URL(req.url);
     const q = (url.searchParams.get("q") || "").trim().toLowerCase();
+    const level1Id = (url.searchParams.get("level1Id") || "").trim();
+    const level2Id = (url.searchParams.get("level2Id") || "").trim();
+
+    const andConditions: Record<string, unknown>[] = [];
+    if (q) {
+      andConditions.push({
+        OR: [
+          { name: { contains: q } },
+          { user: { email: { contains: q } } },
+        ],
+      });
+    }
+    if (level1Id) andConditions.push({ level1Id });
+    if (level2Id) andConditions.push({ level2Id });
 
     const universities = await db.university.findMany({
-      where: q
-        ? {
-            OR: [
-              { name: { contains: q } },
-              { user: { email: { contains: q } } },
-            ],
-          }
-        : undefined,
+      where: andConditions.length > 0 ? { AND: andConditions } : undefined,
       orderBy: { createdAt: "desc" },
       include: {
         user: { select: { email: true } },
+        level1: { select: { id: true, name: true } },
+        level2: { select: { id: true, name: true } },
         _count: { select: { courses: true } },
       },
     });
@@ -41,6 +53,10 @@ export async function GET(req: Request) {
         logo: u.logo,
         description: u.description,
         email: u.user.email,
+        level1Id: u.level1Id || null,
+        level1Name: u.level1?.name || null,
+        level2Id: u.level2Id || null,
+        level2Name: u.level2?.name || null,
         createdAt: u.createdAt,
         courseCount: u._count.courses,
       })),
@@ -55,17 +71,20 @@ export async function GET(req: Request) {
 
 /**
  * POST /api/admin/universities
- * Create a University + its login User account (role=UNIVERSITY).
- * Accepts FormData: name, email, password, description?, logo? (File)
+ * Create a University / Education Institute + its login User account (role=UNIVERSITY).
+ * Accepts FormData: name, email, password, level1Id, level2Id, description?, logo? (File)
  */
 export async function POST(req: Request) {
   try {
     await requireAdmin();
+    await ensureLearningResourcesSchema(db);
 
     let name: string | null = null;
     let email: string | null = null;
     let password: string | null = null;
     let description: string | null = null;
+    let level1Id: string | null = null;
+    let level2Id: string | null = null;
     let logoFile: File | null = null;
 
     const contentType = req.headers.get("content-type") || "";
@@ -76,6 +95,8 @@ export async function POST(req: Request) {
       password = (formData.get("password") as string | null) || null;
       description =
         (formData.get("description") as string | null)?.trim() || null;
+      level1Id = (formData.get("level1Id") as string | null)?.trim() || null;
+      level2Id = (formData.get("level2Id") as string | null)?.trim() || null;
       const file = formData.get("logo");
       if (file && file instanceof File) logoFile = file;
     } else {
@@ -84,13 +105,36 @@ export async function POST(req: Request) {
       email = (body.email as string | undefined)?.trim() || null;
       password = (body.password as string | undefined) || null;
       description = (body.description as string | undefined)?.trim() || null;
+      level1Id = (body.level1Id as string | undefined)?.trim() || null;
+      level2Id = (body.level2Id as string | undefined)?.trim() || null;
     }
 
-    if (!name) return errorResponse("University name is required", 400);
+    if (!level1Id) {
+      return errorResponse("Please select Level 1 under Learning Resources", 400);
+    }
+    if (!level2Id) {
+      return errorResponse("Please select Level 2 under Learning Resources", 400);
+    }
+    if (!name) return errorResponse("Institute name is required", 400);
     if (!email) return errorResponse("Email is required", 400);
     if (!password) return errorResponse("Password is required", 400);
     if (password.length < 6) {
       return errorResponse("Password must be at least 6 characters", 400);
+    }
+
+    const [level1Row, level2Row] = await Promise.all([
+      db.resourceLevel1.findUnique({ where: { id: level1Id } }),
+      db.resourceLevel2.findUnique({ where: { id: level2Id } }),
+    ]);
+
+    if (!level1Row) {
+      return errorResponse("Selected Level 1 sector does not exist", 400);
+    }
+    if (!level2Row || level2Row.level1Id !== level1Row.id) {
+      return errorResponse(
+        "Selected Level 2 category does not belong to the chosen Level 1 sector",
+        400
+      );
     }
 
     const normalizedEmail = email.toLowerCase().trim();
@@ -130,6 +174,8 @@ export async function POST(req: Request) {
           logo: logoUrl,
           description: description || null,
           userId: user.id,
+          level1Id: level1Row.id,
+          level2Id: level2Row.id,
         },
       });
 
@@ -144,6 +190,10 @@ export async function POST(req: Request) {
           logo: created.university.logo,
           description: created.university.description,
           email: created.user.email,
+          level1Id: level1Row.id,
+          level1Name: level1Row.name,
+          level2Id: level2Row.id,
+          level2Name: level2Row.name,
           createdAt: created.university.createdAt,
         },
       },

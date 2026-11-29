@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { ensureLearningResourcesSchema } from "@/lib/ensure-learning-resources";
 import { hashPassword } from "@/lib/auth/server";
 import { addDurationToDate } from "@/lib/course-utils";
 
@@ -15,6 +16,7 @@ import { addDurationToDate } from "@/lib/course-utils";
  */
 export async function GET() {
   try {
+    await ensureLearningResourcesSchema(db);
     const totalUsers = await db.user.count();
 
     if (totalUsers > 0) {
@@ -128,6 +130,35 @@ export async function GET() {
     }
 
     // ─── 3. University account (Tech University) ───
+    let defaultL2 = await db.resourceLevel2.findFirst({
+      where: { name: "Universities" },
+      orderBy: [{ displayOrder: "asc" }, { createdAt: "asc" }],
+    });
+    if (!defaultL2) {
+      defaultL2 = await db.resourceLevel2.findFirst({
+        orderBy: [{ displayOrder: "asc" }, { createdAt: "asc" }],
+      });
+    }
+    if (!defaultL2) {
+      const l1 = await db.resourceLevel1.create({
+        data: {
+          name: "Private Sectors",
+          description:
+            "Privately funded universities, colleges, and specialized education institutes.",
+          displayOrder: 0,
+        },
+      });
+      defaultL2 = await db.resourceLevel2.create({
+        data: {
+          level1Id: l1.id,
+          name: "Universities",
+          description:
+            "Accredited private universities offering degree and certification programs.",
+          displayOrder: 0,
+        },
+      });
+    }
+
     const uniUser = await db.user.create({
       data: {
         email: "tech@courselearn.dev",
@@ -142,6 +173,8 @@ export async function GET() {
         description:
           "A leading technology university offering professional courses in programming, design, and digital skills.",
         userId: uniUser.id,
+        level1Id: defaultL2.level1Id,
+        level2Id: defaultL2.id,
       },
     });
     created.push("university", "university-profile");

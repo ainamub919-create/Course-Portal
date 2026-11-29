@@ -23,6 +23,18 @@ const nextConfig: NextConfig = {
     "127.0.0.1",
     ...(appHostname ? [appHostname] : []),
   ],
+  async rewrites() {
+    return {
+      beforeFiles: [
+        {
+          source: "/uploads/:path*",
+          destination: "/api/uploads/:path*",
+        },
+      ],
+      afterFiles: [],
+      fallback: [],
+    };
+  },
 };
 
 export default nextConfig;

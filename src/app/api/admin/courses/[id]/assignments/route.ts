@@ -67,7 +67,7 @@ export async function POST(
     if (!title) return errorResponse("Title is required", 400);
 
     let fileUrl: string | null = null;
-    if (file && file instanceof File) {
+    if (file && file instanceof File && file.size > 0) {
       const ext = "." + (file.name.split(".").pop() || "").toLowerCase();
       if (!validateExt(ext, ALLOWED_DOC_EXT)) {
         return errorResponse(
@@ -77,6 +77,8 @@ export async function POST(
       }
       const saved = await saveUploadedFile(file, "assignments");
       fileUrl = saved.url;
+    } else if (file && file instanceof File && file.size === 0) {
+      return errorResponse("Uploaded file is empty", 400);
     }
 
     let dueDate: Date | null = null;

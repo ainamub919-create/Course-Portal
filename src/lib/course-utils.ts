@@ -233,7 +233,8 @@ export const DEFAULT_CERTIFICATE = {
  */
 export async function getCourseInstructorForCertificate(
   courseId: string,
-  universityId?: string | null
+  universityId?: string | null,
+  preferredUserId?: string | null
 ): Promise<{ name: string; signatureUrl: string | null } | null> {
   const instructors = await db.instructor.findMany({
     where: universityId ? { universityId } : undefined,
@@ -251,13 +252,36 @@ export async function getCourseInstructorForCertificate(
     }
   });
 
-  if (matching.length === 0) return null;
+  const preferred = preferredUserId
+    ? instructors.find((inst) => inst.userId === preferredUserId) ?? null
+    : null;
 
-  const chosen =
-    matching.find((m) => m.isActive && Boolean(m.signatureUrl)) ||
-    matching.find((m) => Boolean(m.signatureUrl)) ||
-    matching.find((m) => m.isActive) ||
-    matching[0];
+  let chosen: (typeof instructors)[number] | null = null;
+  if (matching.length > 0) {
+    const preferredInMatching = preferred
+      ? matching.find((m) => m.id === preferred.id) ?? null
+      : null;
+    chosen =
+      (preferredInMatching && preferredInMatching.signatureUrl
+        ? preferredInMatching
+        : null) ||
+      matching.find((m) => m.isActive && Boolean(m.signatureUrl)) ||
+      matching.find((m) => Boolean(m.signatureUrl)) ||
+      preferredInMatching ||
+      matching.find((m) => m.isActive) ||
+      matching[0];
+  } else if (preferred) {
+    chosen = preferred;
+  } else {
+    const active = instructors.filter((i) => i.isActive);
+    if (active.length === 1) {
+      chosen = active[0];
+    } else if (instructors.length === 1) {
+      chosen = instructors[0];
+    }
+  }
+
+  if (!chosen) return null;
 
   return {
     name: chosen.user.name,
@@ -267,7 +291,8 @@ export async function getCourseInstructorForCertificate(
 
 export async function issueCertificateIfNeeded(
   studentId: string,
-  courseId: string
+  courseId: string,
+  options?: { reviewerUserId?: string }
 ): Promise<{
   issued: boolean;
   certificateId: string | null;
@@ -347,7 +372,8 @@ export async function issueCertificateIfNeeded(
   // Resolve assigned instructor + signature
   const instructorInfo = await getCourseInstructorForCertificate(
     courseId,
-    course.universityId
+    course.universityId,
+    options?.reviewerUserId
   );
 
   const universityName = course.university?.name ?? null;

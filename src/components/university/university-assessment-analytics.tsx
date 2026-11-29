@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Progress } from "@/components/ui/progress";
 import {
@@ -11,15 +12,17 @@ import {
 import { EmptyState } from "@/components/shared/empty-state";
 import { useApiFetch } from "@/hooks/use-api";
 import {
+  DarkForestPerformanceChart,
+  InteractiveDonutPanel,
+} from "@/components/shared/interactive-charts";
+import {
   ClipboardList, Repeat, TrendingUp, CheckCircle2, XCircle,
-  BarChart3, PieChart as PieIcon, Award,
+  BarChart3, Award, RefreshCw,
 } from "lucide-react";
 import {
   ResponsiveContainer, BarChart, Bar, XAxis, YAxis,
-  CartesianGrid, Tooltip, PieChart, Pie, Cell, Legend,
+  CartesianGrid, Tooltip, Cell,
 } from "recharts";
-
-// ---- types ----------------------------------------------------------------
 
 interface AssessmentsData {
   totalAssessments: number;
@@ -43,12 +46,13 @@ interface AssessmentsData {
   }[];
 }
 
-// Sage palette
-const SAGE_PRIMARY = "#344F42";
-const SAGE_ACCENT = "#789786";
-const SAGE_LIGHT = "#A5B8AD";
-const SAGE_SUCCESS = "#43866A";
-const SAGE_WARNING = "#D9A441";
+const CHART_PRIMARY = "#384C4B";
+const CHART_SOFT = "#8FA6A3";
+const CHART_SUCCESS = "#2E7D5B";
+const CHART_WARNING = "#D49C2F";
+const CHART_GRID = "#DCE5E4";
+const CHART_AXIS = "#5D6F6D";
+const CHART_HOVER = "#E3ECEB";
 
 const SCORE_BUCKETS = [
   { label: "0-20", min: 0, max: 20 },
@@ -58,16 +62,13 @@ const SCORE_BUCKETS = [
   { label: "81-100", min: 81, max: 100 },
 ];
 
-// ---- Component ------------------------------------------------------------
-
 export function UniversityAssessmentAnalytics() {
-  const { data, loading, error } = useApiFetch<AssessmentsData>(
+  const { data, loading, error, refetch } = useApiFetch<AssessmentsData>(
     "/api/university/analytics/assessments"
   );
 
-  // Memoised derived data
   const distribution = useMemo(() => {
-    if (!data) return [];
+    if (!data) return SCORE_BUCKETS.map((b) => ({ label: b.label, count: 0 }));
     return SCORE_BUCKETS.map((b) => ({
       label: b.label,
       count: data.assessmentDetails.filter((d) => d.avgScore >= b.min && d.avgScore <= b.max).length,
@@ -76,15 +77,24 @@ export function UniversityAssessmentAnalytics() {
 
   const passFailData = useMemo(() => {
     if (!data) return [];
-    const failed = data.totalAssessments - data.passedCount;
+    const failed = Math.max(0, data.totalAssessments - data.passedCount);
     return [
-      { name: "Passed", value: data.passedCount, color: SAGE_SUCCESS },
-      { name: "Failed", value: failed, color: SAGE_WARNING },
+      { name: "Passed", value: data.passedCount, color: CHART_SUCCESS },
+      { name: "Failed", value: failed, color: CHART_WARNING },
     ];
   }, [data]);
 
   const comparisonData = useMemo(() => {
-    if (!data) return [];
+    if (!data || data.assessmentDetails.length === 0) {
+      return [
+        {
+          name: "No Assessments Yet",
+          "Avg Score": 0,
+          "High Score": 0,
+          "Low Score": 0,
+        },
+      ];
+    }
     return data.assessmentDetails.slice(0, 10).map((a) => ({
       name: a.videoTitle.length > 16 ? a.videoTitle.slice(0, 16) + "…" : a.videoTitle,
       fullName: a.videoTitle,
@@ -101,6 +111,11 @@ export function UniversityAssessmentAnalytics() {
         icon={<BarChart3 className="h-5 w-5" />}
         title="Couldn't load analytics"
         description={error}
+        action={
+          <Button onClick={refetch} className="gap-2">
+            <RefreshCw className="h-4 w-4" /> Retry
+          </Button>
+        }
       />
     );
   }
@@ -109,22 +124,22 @@ export function UniversityAssessmentAnalytics() {
   return (
     <div className="space-y-5">
       {/* Header */}
-      <div className="relative overflow-hidden rounded-lg border border-primary/20 bg-gradient-to-br from-primary via-primary to-primary/85 p-5 text-primary-foreground shadow-sm">
+      <div className="hero-gradient relative overflow-hidden rounded-xl border border-primary/20 p-5 text-primary-foreground shadow-sm">
         <div
-          className="absolute inset-0 opacity-25"
+          className="pointer-events-none absolute inset-0 opacity-35"
           style={{
             backgroundImage:
-              "radial-gradient(circle at 15% 50%, rgba(120,151,134,0.45), transparent 55%), radial-gradient(circle at 85% 15%, rgba(252,252,250,0.14), transparent 45%), radial-gradient(circle at 70% 90%, rgba(67,134,106,0.35), transparent 50%)",
+              "radial-gradient(circle at 15% 50%, rgba(212,156,47,0.34), transparent 55%), radial-gradient(circle at 85% 15%, rgba(255,255,255,0.12), transparent 45%), radial-gradient(circle at 70% 90%, rgba(46,125,91,0.30), transparent 50%)",
           }}
         />
         <div className="relative">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-primary-foreground/70">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#E5B349]">
             Assessment Analytics
           </p>
-          <h2 className="font-heading mt-1 text-xl font-bold tracking-tight sm:text-2xl">
+          <h2 className="font-heading mt-1 text-xl font-bold tracking-tight text-primary-foreground sm:text-2xl">
             Quiz & Test Performance
           </h2>
-          <p className="mt-1 text-sm text-primary-foreground/75 max-w-md">
+          <p className="mt-1 text-sm text-primary-foreground/80 max-w-md">
             Track assessment attempts, scores, pass rates and identify which quizzes need attention.
           </p>
         </div>
@@ -143,7 +158,7 @@ export function UniversityAssessmentAnalytics() {
           icon={<Repeat className="h-4 w-4" />}
           label="Total Attempts"
           value={data.totalAttempts}
-          tone="accent"
+          tone="soft"
           hint={`${data.retakeCount} retakes`}
         />
         <StatCard
@@ -161,10 +176,10 @@ export function UniversityAssessmentAnalytics() {
         />
       </div>
 
-      {/* Distribution + pie */}
+      {/* Distribution + interactive donut */}
       <div className="grid gap-4 lg:grid-cols-3">
         {/* Score distribution bar chart */}
-        <Card className="rounded-lg border-border bg-card shadow-sm overflow-hidden lg:col-span-2">
+        <Card className="rounded-2xl border-border bg-card shadow-sm overflow-hidden lg:col-span-2">
           <div className="flex items-center justify-between border-b border-border p-5">
             <div className="flex items-center gap-2.5">
               <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
@@ -177,190 +192,89 @@ export function UniversityAssessmentAnalytics() {
                 <p className="text-xs text-muted-foreground">Quizzes bucketed by average score</p>
               </div>
             </div>
-            <Badge variant="outline" className="text-xs">
+            <Badge variant="outline" className="text-xs tabular-nums">
               avg {data.avgScore}%
             </Badge>
           </div>
           <div className="p-4">
-            {data.assessmentDetails.length === 0 ? (
-              <div className="flex h-[260px] items-center justify-center text-sm text-muted-foreground">
-                No assessment data yet
-              </div>
-            ) : (
-              <ResponsiveContainer width="100%" height={260}>
-                <BarChart data={distribution} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E5EAE5" vertical={false} />
-                  <XAxis
-                    dataKey="label"
-                    tick={{ fontSize: 11, fill: "#77827B" }}
-                    tickLine={false}
-                    axisLine={{ stroke: "#E5EAE5" }}
-                  />
-                  <YAxis
-                    tick={{ fontSize: 11, fill: "#77827B" }}
-                    tickLine={false}
-                    axisLine={false}
-                    allowDecimals={false}
-                  />
-                  <Tooltip
-                    contentStyle={{
-                      borderRadius: 8,
-                      border: "1px solid #E5EAE5",
-                      fontSize: 12,
-                      boxShadow: "0 4px 12px rgba(37,51,43,0.08)",
-                    }}
-                    cursor={{ fill: "#E8EFEA" }}
-                  />
-                  <Bar dataKey="count" name="Quizzes" radius={[4, 4, 0, 0]}>
-                    {distribution.map((entry, idx) => {
-                      const bucket = SCORE_BUCKETS[idx];
-                      const color =
-                        bucket.min >= 81
-                          ? SAGE_SUCCESS
-                          : bucket.min >= 61
-                            ? SAGE_ACCENT
-                            : bucket.min >= 41
-                              ? SAGE_LIGHT
-                              : SAGE_WARNING;
-                      return <Cell key={entry.label} fill={color} />;
-                    })}
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
-            )}
-          </div>
-        </Card>
-
-        {/* Pass/Fail pie */}
-        <Card className="rounded-lg border-border bg-card shadow-sm overflow-hidden">
-          <div className="flex items-center justify-between border-b border-border p-5">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-success/15 text-success">
-                <PieIcon className="h-4 w-4" />
-              </div>
-              <div>
-                <h3 className="font-heading text-sm font-semibold text-foreground">
-                  Pass / Fail
-                </h3>
-                <p className="text-xs text-muted-foreground">Outcome breakdown</p>
-              </div>
-            </div>
-          </div>
-          <div className="p-4">
-            {data.totalAssessments === 0 ? (
-              <div className="flex h-[260px] items-center justify-center text-sm text-muted-foreground">
-                No attempts yet
-              </div>
-            ) : (
-              <div className="relative">
-                <ResponsiveContainer width="100%" height={220}>
-                  <PieChart>
-                    <Pie
-                      data={passFailData}
-                      cx="50%"
-                      cy="50%"
-                      innerRadius={55}
-                      outerRadius={85}
-                      paddingAngle={2}
-                      dataKey="value"
-                    >
-                      {passFailData.map((entry) => (
-                        <Cell key={entry.name} fill={entry.color} />
-                      ))}
-                    </Pie>
-                    <Tooltip
-                      contentStyle={{
-                        borderRadius: 8,
-                        border: "1px solid #E5EAE5",
-                        fontSize: 12,
-                      }}
-                    />
-                    <Legend
-                      iconType="circle"
-                      formatter={(value) => (
-                        <span className="text-xs text-muted-foreground">{value}</span>
-                      )}
-                    />
-                  </PieChart>
-                </ResponsiveContainer>
-                <div className="absolute inset-x-0 top-[40%] flex flex-col items-center justify-center pointer-events-none">
-                  <span className="font-heading text-2xl font-bold text-foreground leading-none">
-                    {data.passRate}%
-                  </span>
-                  <span className="text-[11px] text-muted-foreground mt-1">pass rate</span>
-                </div>
-              </div>
-            )}
-          </div>
-        </Card>
-      </div>
-
-      {/* Score comparison per assessment */}
-      <Card className="rounded-lg border-border bg-card shadow-sm overflow-hidden">
-        <div className="flex items-center justify-between border-b border-border p-5">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent/10 text-accent">
-              <TrendingUp className="h-4 w-4" />
-            </div>
-            <div>
-              <h3 className="font-heading text-sm font-semibold text-foreground">
-                Per-Assessment Score Range
-              </h3>
-              <p className="text-xs text-muted-foreground">Avg / high / low score per quiz</p>
-            </div>
-          </div>
-        </div>
-        <div className="p-4">
-          {comparisonData.length === 0 ? (
-            <div className="flex h-[240px] items-center justify-center text-sm text-muted-foreground">
-              No assessment data yet
-            </div>
-          ) : (
             <ResponsiveContainer width="100%" height={260}>
-              <BarChart data={comparisonData} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E5EAE5" vertical={false} />
+              <BarChart data={distribution} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID} vertical={false} />
                 <XAxis
-                  dataKey="name"
-                  tick={{ fontSize: 10, fill: "#77827B" }}
+                  dataKey="label"
+                  tick={{ fontSize: 11, fill: CHART_AXIS }}
                   tickLine={false}
-                  axisLine={{ stroke: "#E5EAE5" }}
-                  interval={0}
-                  angle={-15}
-                  textAnchor="end"
-                  height={60}
+                  axisLine={{ stroke: CHART_GRID }}
                 />
                 <YAxis
-                  domain={[0, 100]}
-                  tick={{ fontSize: 11, fill: "#77827B" }}
+                  tick={{ fontSize: 11, fill: CHART_AXIS }}
                   tickLine={false}
                   axisLine={false}
+                  allowDecimals={false}
+                  domain={[0, (max: number) => Math.max(4, max)]}
                 />
                 <Tooltip
                   contentStyle={{
-                    borderRadius: 8,
-                    border: "1px solid #E5EAE5",
+                    backgroundColor: "#22302F",
+                    borderRadius: 12,
+                    border: "1px solid rgba(212,156,47,0.4)",
                     fontSize: 12,
-                    boxShadow: "0 4px 12px rgba(37,51,43,0.08)",
+                    color: "#FFFFFF",
+                    boxShadow: "0 10px 24px rgba(43,59,58,0.22)",
                   }}
-                  cursor={{ fill: "#E8EFEA" }}
+                  labelStyle={{ color: "#E5B349", fontWeight: 600 }}
+                  itemStyle={{ color: "#FFFFFF" }}
+                  cursor={{ fill: CHART_HOVER }}
                 />
-                <Legend
-                  iconType="circle"
-                  formatter={(value) => (
-                    <span className="text-xs text-muted-foreground">{value}</span>
-                  )}
-                />
-                <Bar dataKey="Low Score" fill={SAGE_WARNING} radius={[4, 4, 0, 0]} />
-                <Bar dataKey="Avg Score" fill={SAGE_PRIMARY} radius={[4, 4, 0, 0]} />
-                <Bar dataKey="High Score" fill={SAGE_SUCCESS} radius={[4, 4, 0, 0]} />
+                <Bar dataKey="count" name="Quizzes" radius={[6, 6, 0, 0]} maxBarSize={44}>
+                  {distribution.map((entry, idx) => {
+                    const bucket = SCORE_BUCKETS[idx];
+                    const color =
+                      bucket.min >= 81
+                        ? CHART_SUCCESS
+                        : bucket.min >= 61
+                          ? CHART_PRIMARY
+                          : bucket.min >= 41
+                            ? CHART_SOFT
+                            : CHART_WARNING;
+                    return <Cell key={entry.label} fill={color} />;
+                  })}
+                </Bar>
               </BarChart>
             </ResponsiveContainer>
-          )}
-        </div>
-      </Card>
+          </div>
+        </Card>
+
+        {/* Interactive Pass/Fail Donut */}
+        <InteractiveDonutPanel
+          title="Pass / Fail"
+          subtitle="Click a slice or legend item to focus"
+          segments={passFailData}
+          centerValue={`${data.passRate}%`}
+          centerLabel="pass rate"
+          emptyLabel="No attempts"
+          legendCols={2}
+        />
+      </div>
+
+      {/* Interactive Score comparison per assessment */}
+      <DarkForestPerformanceChart
+        title="Per-Assessment Score Range"
+        subtitle="Avg, high, and low score percentages per quiz — toggle Bars or Trend"
+        data={comparisonData}
+        xKey="name"
+        valueSuffix="%"
+        yDomainMax={100}
+        series={[
+          { key: "Low Score", label: "Low Score", color: "#D49C2F" },
+          { key: "Avg Score", label: "Avg Score", color: "#CFE0DE" },
+          { key: "High Score", label: "High Score", color: "#5CC898" },
+        ]}
+        height={265}
+      />
 
       {/* Assessment performance table */}
-      <Card className="rounded-lg border-border bg-card shadow-sm overflow-hidden">
+      <Card className="rounded-xl border-border bg-card shadow-sm overflow-hidden">
         <div className="flex items-center justify-between border-b border-border p-5">
           <div className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
@@ -383,56 +297,54 @@ export function UniversityAssessmentAnalytics() {
           />
         ) : (
           <div className="overflow-x-auto scrollbar-thin">
-<Table>
-            <TableHeader>
-              <TableRow className="hover:bg-transparent">
-                <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Assessment</TableHead>
-                <TableHead className="hidden text-xs font-semibold uppercase tracking-wider text-muted-foreground sm:table-cell">Course</TableHead>
-                <TableHead className="text-right text-xs font-semibold uppercase tracking-wider text-muted-foreground">Participants</TableHead>
-                <TableHead className="text-right text-xs font-semibold uppercase tracking-wider text-muted-foreground">Avg</TableHead>
-                <TableHead className="hidden text-right text-xs font-semibold uppercase tracking-wider text-muted-foreground md:table-cell">High</TableHead>
-                <TableHead className="hidden text-right text-xs font-semibold uppercase tracking-wider text-muted-foreground md:table-cell">Low</TableHead>
-                <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Pass Rate</TableHead>
-                <TableHead className="text-right text-xs font-semibold uppercase tracking-wider text-muted-foreground">Attempts</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {data.assessmentDetails.map((a) => (
-                <TableRow key={a.videoId} className="hover:bg-soft-sage/40">
-                  <TableCell>
-                    <div className="min-w-0 max-w-[240px]">
-                      <p className="font-medium text-foreground truncate">{a.videoTitle}</p>
-                      <p className="text-[11px] text-muted-foreground">{a.questionCount} questions</p>
-                    </div>
-                  </TableCell>
-                  <TableCell className="hidden sm:table-cell text-sm text-foreground/80 truncate max-w-[200px]">
-                    {a.courseTitle}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums font-medium text-foreground">{a.participants}</TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    <ScorePill score={a.avgScore} />
-                  </TableCell>
-                  <TableCell className="hidden md:table-cell text-right tabular-nums text-success font-medium">{a.highScore}%</TableCell>
-                  <TableCell className="hidden md:table-cell text-right tabular-nums text-warning font-medium">{a.lowScore}%</TableCell>
-                  <TableCell>
-                    <div className="flex items-center gap-2 w-28">
-                      <Progress value={a.passRate} className="h-1.5" />
-                      <span className="text-xs font-medium text-foreground tabular-nums">{a.passRate}%</span>
-                    </div>
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums text-muted-foreground">{a.attempts}</TableCell>
+            <Table>
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Assessment</TableHead>
+                  <TableHead className="hidden text-xs font-semibold uppercase tracking-wider text-muted-foreground sm:table-cell">Course</TableHead>
+                  <TableHead className="text-right text-xs font-semibold uppercase tracking-wider text-muted-foreground">Participants</TableHead>
+                  <TableHead className="text-right text-xs font-semibold uppercase tracking-wider text-muted-foreground">Avg</TableHead>
+                  <TableHead className="hidden text-right text-xs font-semibold uppercase tracking-wider text-muted-foreground md:table-cell">High</TableHead>
+                  <TableHead className="hidden text-right text-xs font-semibold uppercase tracking-wider text-muted-foreground md:table-cell">Low</TableHead>
+                  <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Pass Rate</TableHead>
+                  <TableHead className="text-right text-xs font-semibold uppercase tracking-wider text-muted-foreground">Attempts</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-</div>
+              </TableHeader>
+              <TableBody>
+                {data.assessmentDetails.map((a) => (
+                  <TableRow key={a.videoId} className="hover:bg-secondary/40">
+                    <TableCell>
+                      <div className="min-w-0 max-w-[240px]">
+                        <p className="font-medium text-foreground truncate">{a.videoTitle}</p>
+                        <p className="text-[11px] text-muted-foreground">{a.questionCount} questions</p>
+                      </div>
+                    </TableCell>
+                    <TableCell className="hidden sm:table-cell text-sm text-foreground/80 truncate max-w-[200px]">
+                      {a.courseTitle}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums font-medium text-foreground">{a.participants}</TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      <ScorePill score={a.avgScore} />
+                    </TableCell>
+                    <TableCell className="hidden md:table-cell text-right tabular-nums text-success font-medium">{a.highScore}%</TableCell>
+                    <TableCell className="hidden md:table-cell text-right tabular-nums text-warning font-medium">{a.lowScore}%</TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-2 w-28">
+                        <Progress value={a.passRate} className="h-1.5" />
+                        <span className="text-xs font-medium text-foreground tabular-nums">{a.passRate}%</span>
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums text-muted-foreground">{a.attempts}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
         )}
       </Card>
     </div>
   );
 }
-
-// ---- sub-components -------------------------------------------------------
 
 function StatCard({
   icon,
@@ -445,20 +357,20 @@ function StatCard({
   label: string;
   value: string | number;
   hint?: string;
-  tone?: "primary" | "accent" | "success" | "warning";
+  tone?: "primary" | "soft" | "success" | "warning";
 }) {
   const tones: Record<string, string> = {
     primary: "bg-primary/10 text-primary",
-    accent: "bg-accent/10 text-accent",
+    soft: "bg-secondary text-primary",
     success: "bg-success/15 text-success",
     warning: "bg-warning/15 text-warning",
   };
   return (
-    <Card className="group overflow-hidden rounded-lg border-border bg-card p-3 sm:p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md min-w-0">
+    <Card className="group overflow-hidden rounded-xl border-border bg-card p-3 sm:p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md min-w-0">
       <div className={`flex h-9 w-9 items-center justify-center rounded-lg ${tones[tone]} transition-transform group-hover:scale-105 shrink-0`}>
         {icon}
       </div>
-      <p className="font-heading text-xl sm:text-2xl font-bold text-foreground leading-none tracking-tight mt-3 truncate">
+      <p className="font-heading text-xl sm:text-2xl font-bold text-foreground leading-none tracking-tight mt-3 truncate tabular-nums">
         {value}
       </p>
       <p className="text-[12px] font-medium text-foreground/90 mt-1.5 truncate">{label}</p>
@@ -486,7 +398,7 @@ function ScorePill({ score }: { score: number }) {
 function AnalyticsSkeleton() {
   return (
     <div className="space-y-5">
-      <Skeleton className="h-24 w-full rounded-lg" />
+      <Skeleton className="h-24 w-full rounded-xl" />
       <div className="grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-3 lg:grid-cols-4">
         {Array.from({ length: 4 }).map((_, i) => (
           <Card key={i} className="p-4">

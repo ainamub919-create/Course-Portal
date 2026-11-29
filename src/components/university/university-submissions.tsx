@@ -27,6 +27,7 @@ import { useAppStore } from "@/stores/app-store";
 import { useI18n } from "@/lib/i18n/store";
 import { toast } from "@/hooks/use-toast";
 import { formatDateTime } from "@/types";
+import { toDownloadUrl } from "@/lib/upload-url";
 import {
   Inbox, Search, MoreHorizontal, Eye, Download, CheckCircle2, ExternalLink, XCircle, Award,
 } from "lucide-react";
@@ -283,9 +284,8 @@ export function UniversitySubmissions() {
                         </Button>
                       )}
                       <a
-                        href={s.fileUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                        href={toDownloadUrl(s.fileUrl, `${s.studentName}-${s.assignmentTitle}`)}
+                        download=""
                         className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-accent"
                         aria-label="Download submission"
                       >
@@ -479,12 +479,11 @@ function SubmissionDetailDialog({
                 )}
                 {s.assignment.fileUrl && (
                   <a
-                    href={s.assignment.fileUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                    href={toDownloadUrl(s.assignment.fileUrl, s.assignment.title)}
+                    download=""
                     className="inline-flex items-center gap-1 text-accent hover:underline mt-2 text-xs"
                   >
-                    <ExternalLink className="h-3 w-3" /> Assignment brief
+                    <Download className="h-3 w-3" /> Download assignment brief
                   </a>
                 )}
               </div>
@@ -518,9 +517,8 @@ function SubmissionDetailDialog({
               </div>
               <Separator className="my-3" />
               <a
-                href={s.fileUrl}
-                target="_blank"
-                rel="noopener noreferrer"
+                href={toDownloadUrl(s.fileUrl, `${s.student.name}-${s.assignment.title}`)}
+                download=""
                 className="inline-flex items-center gap-2 rounded-lg border border-border bg-background px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted"
               >
                 <Download className="h-4 w-4 text-accent" /> Download submission

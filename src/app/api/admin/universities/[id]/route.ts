@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { ensureLearningResourcesSchema } from "@/lib/ensure-learning-resources";
 import { requireAdmin, handleAuthError, errorResponse } from "@/lib/auth";
 import { hashPassword } from "@/lib/auth/server";
 import {
@@ -18,12 +19,15 @@ export async function GET(
 ) {
   try {
     await requireAdmin();
+    await ensureLearningResourcesSchema(db);
     const { id } = await params;
 
     const university = await db.university.findUnique({
       where: { id },
       include: {
         user: { select: { email: true, createdAt: true } },
+        level1: { select: { id: true, name: true } },
+        level2: { select: { id: true, name: true } },
         courses: {
           orderBy: { createdAt: "desc" },
           select: {
@@ -57,6 +61,10 @@ export async function GET(
         logo: university.logo,
         description: university.description,
         email: university.user.email,
+        level1Id: university.level1Id || null,
+        level1Name: university.level1?.name || null,
+        level2Id: university.level2Id || null,
+        level2Name: university.level2?.name || null,
         createdAt: university.createdAt,
         updatedAt: university.updatedAt,
         courseCount: university._count.courses,
@@ -94,6 +102,7 @@ export async function PUT(
 ) {
   try {
     await requireAdmin();
+    await ensureLearningResourcesSchema(db);
     const { id } = await params;
 
     const existing = await db.university.findUnique({
@@ -106,6 +115,8 @@ export async function PUT(
     let description: string | null | undefined;
     let email: string | undefined;
     let password: string | undefined;
+    let level1Id: string | undefined;
+    let level2Id: string | undefined;
     let logoFile: File | null = null;
 
     const contentType = req.headers.get("content-type") || "";
@@ -115,10 +126,14 @@ export async function PUT(
       const descVal = formData.get("description") as string | null;
       const emailVal = formData.get("email") as string | null;
       const passVal = formData.get("password") as string | null;
+      const l1Val = formData.get("level1Id") as string | null;
+      const l2Val = formData.get("level2Id") as string | null;
       if (nameVal !== null) name = nameVal.trim();
       if (descVal !== null) description = descVal.trim();
       if (emailVal !== null) email = emailVal.trim();
       if (passVal !== null) password = passVal;
+      if (l1Val !== null) level1Id = l1Val.trim();
+      if (l2Val !== null) level2Id = l2Val.trim();
       const file = formData.get("logo");
       if (file && file instanceof File) logoFile = file;
     } else {
@@ -128,6 +143,32 @@ export async function PUT(
         description = body.description ? String(body.description).trim() : null;
       if (body.email !== undefined) email = String(body.email).trim();
       if (body.password !== undefined) password = String(body.password);
+      if (body.level1Id !== undefined) level1Id = String(body.level1Id ?? "").trim();
+      if (body.level2Id !== undefined) level2Id = String(body.level2Id ?? "").trim();
+    }
+
+    if (level1Id !== undefined || level2Id !== undefined) {
+      const resolvedL1 = level1Id !== undefined ? level1Id : existing.level1Id;
+      const resolvedL2 = level2Id !== undefined ? level2Id : existing.level2Id;
+      if (!resolvedL1 || !resolvedL2) {
+        return errorResponse(
+          "Every university must be assigned to a Level 1 sector and Level 2 category",
+          400
+        );
+      }
+      const [l1Row, l2Row] = await Promise.all([
+        db.resourceLevel1.findUnique({ where: { id: resolvedL1 } }),
+        db.resourceLevel2.findUnique({ where: { id: resolvedL2 } }),
+      ]);
+      if (!l1Row) return errorResponse("Selected Level 1 sector does not exist", 400);
+      if (!l2Row || l2Row.level1Id !== l1Row.id) {
+        return errorResponse(
+          "Selected Level 2 category does not belong to the chosen Level 1 sector",
+          400
+        );
+      }
+      level1Id = resolvedL1;
+      level2Id = resolvedL2;
     }
 
     // Validate password length if provided
@@ -168,6 +209,8 @@ export async function PUT(
           ...(name !== undefined ? { name } : {}),
           ...(description !== undefined ? { description: description || null } : {}),
           ...(logoUrl !== null ? { logo: logoUrl } : {}),
+          ...(level1Id !== undefined ? { level1Id } : {}),
+          ...(level2Id !== undefined ? { level2Id } : {}),
         },
       });
 
@@ -186,7 +229,11 @@ export async function PUT(
 
     const refreshed = await db.university.findUnique({
       where: { id },
-      include: { user: { select: { email: true } } },
+      include: {
+        user: { select: { email: true } },
+        level1: { select: { id: true, name: true } },
+        level2: { select: { id: true, name: true } },
+      },
     });
 
     return NextResponse.json({
@@ -196,6 +243,10 @@ export async function PUT(
         logo: refreshed!.logo,
         description: refreshed!.description,
         email: refreshed!.user.email,
+        level1Id: refreshed!.level1Id || null,
+        level1Name: refreshed!.level1?.name || null,
+        level2Id: refreshed!.level2Id || null,
+        level2Name: refreshed!.level2?.name || null,
         createdAt: refreshed!.createdAt,
       },
     });

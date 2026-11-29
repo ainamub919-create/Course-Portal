@@ -251,6 +251,7 @@ export function AdminCourses() {
         onOpenChange={(v) => !v && setEditTarget(null)}
         target={editTarget}
         plans={plansData?.plans || []}
+        onThumbnailUploaded={() => refetch()}
         onSaved={() => {
           refetch();
           setEditTarget(null);
@@ -304,12 +305,14 @@ function CourseFormDialog({
   onOpenChange,
   target,
   plans,
+  onThumbnailUploaded,
   onSaved,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   target?: CourseRow | null;
   plans: SubscriptionPlanPublic[];
+  onThumbnailUploaded?: () => void;
   onSaved: (createdId?: string) => void;
 }) {
   const { t } = useI18n();
@@ -325,8 +328,23 @@ function CourseFormDialog({
   });
   const [saving, setSaving] = useState(false);
   const [uploadingThumb, setUploadingThumb] = useState(false);
+  const [pendingThumbFile, setPendingThumbFile] = useState<File | null>(null);
+  const [pendingThumbPreview, setPendingThumbPreview] = useState<string | null>(null);
 
   useEffect(() => {
+    return () => {
+      if (pendingThumbPreview) {
+        URL.revokeObjectURL(pendingThumbPreview);
+      }
+    };
+  }, [pendingThumbPreview]);
+
+  useEffect(() => {
+    setPendingThumbFile(null);
+    setPendingThumbPreview((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return null;
+    });
     if (target) {
       setValues({
         title: target.title,
@@ -361,11 +379,10 @@ function CourseFormDialog({
 
   async function uploadThumbnail(file: File) {
     if (!target) {
-      // No course yet — defer; just keep file URL empty and warn user
-      toast({
-        title: t("common.save"),
-        description: t("courses.courseThumbnail"),
-        variant: "default",
+      setPendingThumbFile(file);
+      setPendingThumbPreview((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return URL.createObjectURL(file);
       });
       return;
     }
@@ -375,6 +392,7 @@ function CourseFormDialog({
       fd.append("file", file);
       const res = await apiUpload<{ thumbnail: string }>(`/api/admin/courses/${target.id}/thumbnail`, fd);
       setValues((v) => ({ ...v, thumbnail: res.thumbnail }));
+      onThumbnailUploaded?.();
       toast({ title: t("common.success") });
     } catch {
       /* toast */
@@ -420,6 +438,15 @@ function CourseFormDialog({
           thumbnail: values.thumbnail || null,
           planIds: values.planIds,
         });
+        if (pendingThumbFile) {
+          try {
+            const fd = new FormData();
+            fd.append("file", pendingThumbFile);
+            await apiUpload(`/api/admin/courses/${res.course.id}/thumbnail`, fd);
+          } catch {
+            /* toast */
+          }
+        }
         onSaved(res.course.id);
       }
     } catch {
@@ -498,8 +525,8 @@ function CourseFormDialog({
             <Label className="text-xs font-medium text-muted-foreground">{t("courses.courseThumbnail")}</Label>
             <div className="flex items-center gap-3">
               <div className="h-16 w-24 overflow-hidden rounded-lg bg-muted flex items-center justify-center shrink-0 ring-1 ring-border">
-                {values.thumbnail ? (
-                  <img src={values.thumbnail} alt="" className="h-full w-full object-cover" />
+                {pendingThumbPreview || values.thumbnail ? (
+                  <img src={pendingThumbPreview || values.thumbnail} alt="" className="h-full w-full object-cover" />
                 ) : (
                   <PlayCircle className="h-5 w-5 text-muted-foreground" />
                 )}
@@ -513,21 +540,18 @@ function CourseFormDialog({
                 />
                 <label className="inline-flex items-center gap-1.5 cursor-pointer text-xs text-accent hover:underline">
                   <Upload className="h-3.5 w-3.5" />
-                  {uploadingThumb ? t("common.upload") : t("common.upload")}
+                  {uploadingThumb ? t("common.upload") : pendingThumbFile ? pendingThumbFile.name : t("common.upload")}
                   <input
                     type="file"
                     accept="image/*"
                     className="hidden"
-                    disabled={!isEdit || uploadingThumb}
+                    disabled={uploadingThumb}
                     onChange={(e) => {
                       const f = e.target.files?.[0];
                       if (f) uploadThumbnail(f);
                     }}
                   />
                 </label>
-                {!isEdit && (
-                  <p className="text-xs text-muted-foreground">{t("common.save")}</p>
-                )}
               </div>
             </div>
           </div>

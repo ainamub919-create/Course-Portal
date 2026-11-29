@@ -13,12 +13,15 @@ import { formatDateTime } from "@/types";
 import {
   Users, BookOpen, Award, CreditCard, FileText, ClipboardList,
   TrendingUp, ArrowRight, UserPlus, PlusCircle,
-  Sparkles, Video, Building2,
+  CalendarDays, Video, Building2, RefreshCw, CheckCircle2,
 } from "lucide-react";
 import {
-  ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
-  PieChart, Pie, Cell,
+  ResponsiveContainer,
 } from "recharts";
+import {
+  DarkForestPerformanceChart,
+  InteractiveDonutPanel,
+} from "@/components/shared/interactive-charts";
 
 interface OverviewData {
   totalStudents: number;
@@ -63,14 +66,15 @@ interface OverviewData {
   };
 }
 
-// Sage palette — light sage → deep forest → success green
-const PIE_COLORS = ["#E5EAE5", "#A5B8AD", "#789786", "#344F42", "#43866A"];
+const CHART_GOLD = "#E0AC40";
+const CHART_EMERALD = "#5CC298";
+const PIE_COLORS = ["#C8D6D4", "#83A8A6", "#384C4B", "#D49C2F", "#2E7D5B"];
 
 export function AdminOverview() {
   const { t } = useI18n();
   const navigate = useAppStore((s) => s.navigate);
   const query = useAppStore((s) => s.query);
-  const { data, loading, error } = useApiFetch<OverviewData>("/api/admin/overview");
+  const { data, loading, error, refetch } = useApiFetch<OverviewData>("/api/admin/overview");
 
   useEffect(() => {
     if (query.action === "new") {
@@ -80,41 +84,53 @@ export function AdminOverview() {
 
   const completionData = data
     ? [
-        { name: "Not Started", value: data.studentCompletionBuckets.notStarted },
-        { name: "Beginner", value: data.studentCompletionBuckets.beginner },
-        { name: "Intermediate", value: data.studentCompletionBuckets.intermediate },
-        { name: "Advanced", value: data.studentCompletionBuckets.advanced },
-        { name: "Completed", value: data.studentCompletionBuckets.completed },
+        { name: t("common.notStarted"), value: data.studentCompletionBuckets.notStarted, color: PIE_COLORS[0] },
+        { name: t("common.beginner"), value: data.studentCompletionBuckets.beginner, color: PIE_COLORS[1] },
+        { name: t("common.intermediate"), value: data.studentCompletionBuckets.intermediate, color: PIE_COLORS[2] },
+        { name: t("common.advanced"), value: data.studentCompletionBuckets.advanced, color: PIE_COLORS[3] },
+        { name: t("common.completed"), value: data.studentCompletionBuckets.completed, color: PIE_COLORS[4] },
       ]
     : [];
 
   const totalCompletionStudents = completionData.reduce((s, d) => s + d.value, 0);
 
+  const hasCourseBars = Boolean(data && data.coursePerformance.length > 0);
+  const baselinePlatformData = data
+    ? [
+        { title: t("common.universities"), fullName: t("common.universities"), count: data.totalUniversities },
+        { title: t("common.courses"), fullName: t("common.courses"), count: data.totalCourses },
+        { title: t("common.lessons"), fullName: t("common.lessons"), count: data.totalVideoLessons },
+        { title: t("common.students"), fullName: t("common.students"), count: data.totalStudents },
+        { title: t("common.assignments"), fullName: t("common.assignments"), count: data.totalAssignments },
+        { title: t("common.certificate"), fullName: t("common.certificate"), count: data.totalCertificatesIssued },
+      ]
+    : [];
+
   return (
     <div className="space-y-6">
-      {/* Premium welcome header */}
-      <div className="hero-gradient relative overflow-hidden rounded-xl border border-primary/20 p-6 text-primary-foreground shadow-[0_2px_8px_rgba(37,51,43,0.12)]">
+      {/* Header */}
+      <div className="hero-gradient relative overflow-hidden rounded-2xl border border-white/10 p-6 text-white shadow-[0_8px_24px_rgba(43,59,58,0.14)]">
         <div
-          className="absolute inset-0 opacity-30"
+          className="absolute inset-0 opacity-40"
           style={{
             backgroundImage:
-              "radial-gradient(circle at 20% 50%, rgba(120,151,134,0.45), transparent 55%), radial-gradient(circle at 85% 15%, rgba(252,252,250,0.12), transparent 45%), radial-gradient(circle at 70% 90%, rgba(120,151,134,0.3), transparent 50%)",
+              "radial-gradient(circle at 85% 20%, rgba(212,156,47,0.30), transparent 48%), radial-gradient(circle at 15% 85%, rgba(92,194,152,0.16), transparent 45%)",
           }}
         />
         <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-primary-foreground/70">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#E5B349]">
               {t("dashboard.adminConsole")}
             </p>
-            <h2 className="font-heading mt-1 text-2xl font-bold tracking-tight sm:text-[28px]">
+            <h2 className="font-heading mt-1 text-2xl font-bold tracking-tight text-white sm:text-[28px]">
               {t("dashboard.welcome")}, {t("dashboard.adminConsole")}
             </h2>
-            <p className="mt-1.5 text-sm text-primary-foreground/75 max-w-md">
+            <p className="mt-1.5 text-sm text-[#CFE0DE] max-w-md">
               {t("dashboard.snapshot")}
             </p>
           </div>
-          <Badge className="self-start gap-1.5 border-primary-foreground/20 bg-primary-foreground/10 px-3 py-1.5 text-xs font-medium text-primary-foreground backdrop-blur">
-            <Sparkles className="h-3.5 w-3.5" />
+          <Badge className="self-start gap-1.5 border-[#D49C2F]/35 bg-[#2B3B3A]/80 px-3.5 py-1.5 text-xs font-medium text-[#E5B349] backdrop-blur">
+            <CalendarDays className="h-3.5 w-3.5" />
             {new Date().toLocaleDateString("en-GB", {
               weekday: "long",
               day: "numeric",
@@ -132,31 +148,36 @@ export function AdminOverview() {
           icon={<TrendingUp className="h-5 w-5" />}
           title={t("common.error")}
           description={error}
+          action={
+            <Button onClick={refetch} className="gap-2">
+              <RefreshCw className="h-4 w-4" /> {t("common.retry")}
+            </Button>
+          }
         />
       ) : data ? (
         <>
-          {/* Primary stat cards — 6 elegant cards */}
+          {/* Primary stat cards — 6 KPI cards */}
           <div className="grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-3 lg:grid-cols-6 stagger-children">
             <PremiumStatCard
               icon={<BookOpen className="h-5 w-5" />}
               label={t("dashboard.totalCourses")}
               value={data.totalCourses}
               hint={`${data.totalFreeCourses} ${t("common.free")} · ${data.totalPaidCourses} ${t("common.paid")}`}
-              tone="forest"
+              tone="primary"
             />
             <PremiumStatCard
               icon={<Users className="h-5 w-5" />}
               label={t("dashboard.totalStudents")}
               value={data.totalStudents}
               hint={`${data.totalActiveSubscriptions} ${t("common.active")}`}
-              tone="sage"
+              tone="soft"
             />
             <PremiumStatCard
               icon={<Video className="h-5 w-5" />}
               label={t("dashboard.totalVideoLessons")}
               value={data.totalVideoLessons}
               hint={t("courses.publishedLessons")}
-              tone="forest"
+              tone="primary"
             />
             <PremiumStatCard
               icon={<ClipboardList className="h-5 w-5" />}
@@ -178,132 +199,101 @@ export function AdminOverview() {
               label={t("dashboard.totalUniversities")}
               value={data.totalUniversities}
               hint={t("common.universities")}
-              tone="sage"
+              tone="soft"
             />
           </div>
 
-          {/* Charts row */}
-          <div className="grid gap-4 lg:grid-cols-5">
-            {/* Course Performance — bar chart */}
-            <Card className="overflow-hidden border-border bg-card shadow-sm lg:col-span-3">
-              <div className="flex items-center justify-between border-b border-border p-5">
-                <div>
-                  <h3 className="font-heading text-base font-semibold text-foreground">
-                    {t("dashboard.coursePerformance")}
-                  </h3>
-                  <p className="mt-0.5 text-xs text-muted-foreground">
-                    {t("dashboard.snapshot")}
-                  </p>
-                </div>
-                <Button variant="ghost" size="sm" className="gap-1 text-xs text-muted-foreground hover:text-accent" onClick={() => navigate(["admin", "courses"])}>
-                  {t("common.viewCourses")} <ArrowRight className="h-3 w-3" />
-                </Button>
-              </div>
-              <div className="p-4">
-                {data.coursePerformance.length === 0 ? (
-                  <div className="flex h-[260px] items-center justify-center text-sm text-muted-foreground">
-                    {t("empty.noCourses")}
-                  </div>
-                ) : (
-                  <ResponsiveContainer width="100%" height={260}>
-                    <BarChart data={data.coursePerformance} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#E5EAE5" vertical={false} />
-                      <XAxis
-                        dataKey="title"
-                        tick={{ fontSize: 11, fill: "#77827B" }}
-                        tickLine={false}
-                        axisLine={{ stroke: "#E5EAE5" }}
-                        interval={0}
-                        angle={-15}
-                        textAnchor="end"
-                        height={60}
-                      />
-                      <YAxis
-                        tick={{ fontSize: 11, fill: "#77827B" }}
-                        tickLine={false}
-                        axisLine={false}
-                        allowDecimals={false}
-                      />
-                      <Tooltip
-                        contentStyle={{
-                          borderRadius: 8,
-                          border: "1px solid #E5EAE5",
-                          fontSize: 12,
-                          boxShadow: "0 4px 12px rgba(37,51,43,0.08)",
-                        }}
-                        cursor={{ fill: "#E8EFEA" }}
-                      />
-                      <Bar dataKey="lessons" fill="#344F42" radius={[4, 4, 0, 0]} name="Lessons" />
-                      <Bar dataKey="certificates" fill="#789786" radius={[4, 4, 0, 0]} name="Certificates" />
-                    </BarChart>
-                  </ResponsiveContainer>
-                )}
-              </div>
-            </Card>
+          {/* Platform Data Summary strip — always visible even with zero data */}
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <SummaryTile
+              label={t("common.courses")}
+              primary={`${data.totalFreeCourses} ${t("common.free")}`}
+              secondary={`${data.totalPaidCourses} ${t("common.paid")}`}
+              icon={<BookOpen className="h-4 w-4 text-primary" />}
+            />
+            <SummaryTile
+              label={t("common.subscriptionPlans")}
+              primary={`${data.totalActiveSubscriptions} ${t("common.active")}`}
+              secondary={`${data.totalExpiredSubscriptions} ${t("common.expired")}`}
+              icon={<CreditCard className="h-4 w-4 text-primary" />}
+            />
+            <SummaryTile
+              label={t("common.assignments")}
+              primary={`${data.totalAssignments} ${t("common.assignments")}`}
+              secondary={`${data.totalSubmittedAssignments} ${t("common.submissions")}`}
+              icon={<ClipboardList className="h-4 w-4 text-warning" />}
+            />
+            <SummaryTile
+              label={t("common.certificateManagement")}
+              primary={`${data.totalCertificatesIssued} ${t("common.verified")}`}
+              secondary={`${data.pendingReviews} ${t("dashboard.pendingReviews")}`}
+              icon={<CheckCircle2 className="h-4 w-4 text-success" />}
+            />
+          </div>
 
-            {/* Student Completion — donut chart */}
-            <Card className="overflow-hidden border-border bg-card shadow-sm lg:col-span-2">
-              <div className="flex items-center justify-between border-b border-border p-5">
-                <div>
-                  <h3 className="font-heading text-base font-semibold text-foreground">
-                    {t("dashboard.studentCompletion")}
-                  </h3>
-                  <p className="mt-0.5 text-xs text-muted-foreground">
-                    {t("dashboard.snapshot")}
-                  </p>
-                </div>
-              </div>
-              <div className="p-4">
-                {totalCompletionStudents === 0 ? (
-                  <div className="flex h-[260px] items-center justify-center text-sm text-muted-foreground">
-                    {t("empty.noStudents")}
-                  </div>
-                ) : (
-                  <div className="relative">
-                    <ResponsiveContainer width="100%" height={220}>
-                      <PieChart>
-                        <Pie
-                          data={completionData}
-                          cx="50%"
-                          cy="50%"
-                          innerRadius={60}
-                          outerRadius={90}
-                          paddingAngle={2}
-                          dataKey="value"
-                        >
-                          {completionData.map((_, index) => (
-                            <Cell key={index} fill={PIE_COLORS[index]} />
-                          ))}
-                        </Pie>
-                        <Tooltip
-                          contentStyle={{
-                            borderRadius: 8,
-                            border: "1px solid #E5EAE5",
-                            fontSize: 12,
-                          }}
-                        />
-                      </PieChart>
-                    </ResponsiveContainer>
-                    <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                      <span className="font-heading text-2xl font-bold text-foreground">
-                        {totalCompletionStudents}
-                      </span>
-                      <span className="text-xs text-muted-foreground">{t("common.students")}</span>
-                    </div>
-                  </div>
-                )}
-                {/* Legend */}
-                <div className="mt-3 grid grid-cols-2 gap-1.5 text-xs">
-                  {completionData.map((d, i) => (
-                    <div key={d.name} className="flex items-center gap-1.5">
-                      <span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: PIE_COLORS[i] }} />
-                      <span className="text-muted-foreground">{d.name}</span>
-                      <span className="font-medium text-foreground ml-auto">{d.value}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </Card>
+          {/* Interactive Charts Row — Forest-Slate Dark Analytics Panel + Crisp White Interactive Donut */}
+          <div className="grid gap-4 lg:grid-cols-5">
+            <DarkForestPerformanceChart
+              className="lg:col-span-3"
+              title={t("dashboard.coursePerformance")}
+              subtitle={
+                hasCourseBars
+                  ? `${t("common.lessons")} & ${t("common.certificateManagement")}`
+                  : t("dashboard.snapshot")
+              }
+              data={
+                hasCourseBars
+                  ? data.coursePerformance.map((c) => ({
+                      ...c,
+                      fullName: c.title,
+                      title: c.title.length > 16 ? `${c.title.slice(0, 16)}…` : c.title,
+                    }))
+                  : baselinePlatformData
+              }
+              xKey="title"
+              series={
+                hasCourseBars
+                  ? [
+                      {
+                        key: "lessons",
+                        label: t("common.lessons"),
+                        color: CHART_GOLD,
+                        totalHint: data.totalVideoLessons,
+                      },
+                      {
+                        key: "certificates",
+                        label: t("common.certificateManagement"),
+                        color: CHART_EMERALD,
+                        totalHint: data.totalCertificatesIssued,
+                      },
+                    ]
+                  : [
+                      {
+                        key: "count",
+                        label: t("common.overview"),
+                        color: CHART_GOLD,
+                      },
+                    ]
+              }
+              footerRight={`${data.totalCourses} ${t("common.courses")}`}
+              actionLabel={t("common.viewCourses")}
+              onAction={() => navigate(["admin", "courses"])}
+            />
+
+            <InteractiveDonutPanel
+              className="lg:col-span-2"
+              title={t("dashboard.studentCompletion")}
+              subtitle={
+                totalCompletionStudents > 0
+                  ? `${totalCompletionStudents.toLocaleString()} ${t("common.students")}`
+                  : t("empty.noStudents")
+              }
+              segments={completionData}
+              centerValue={totalCompletionStudents}
+              centerLabel={t("common.students")}
+              emptyLabel={t("empty.noStudents")}
+              legendCols={2}
+            />
           </div>
 
           {/* Recent activity — two columns */}
@@ -312,7 +302,7 @@ export function AdminOverview() {
             <Card className="card-elevated overflow-hidden border-border bg-card shadow-sm">
               <div className="flex items-center justify-between border-b border-border p-5">
                 <div className="flex items-center gap-2.5">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent/10 text-accent">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
                     <Users className="h-4 w-4" />
                   </div>
                   <div>
@@ -320,8 +310,8 @@ export function AdminOverview() {
                     <p className="text-xs text-muted-foreground">{t("dashboard.recentActivity")}</p>
                   </div>
                 </div>
-                <Button variant="ghost" size="sm" className="gap-1 text-xs text-muted-foreground hover:text-accent" onClick={() => navigate(["admin", "students"])}>
-                  {t("common.viewAll")} <ArrowRight className="h-3 w-3" />
+                <Button variant="ghost" size="sm" className="gap-1 text-xs text-muted-foreground hover:text-primary" onClick={() => navigate(["admin", "students"])}>
+                  {t("common.viewAll")} <ArrowRight className="h-3 w-3 rtl-mirror" />
                 </Button>
               </div>
               <div className="p-2">
@@ -338,7 +328,7 @@ export function AdminOverview() {
                           <p className="text-sm font-medium text-foreground truncate">{s.name}</p>
                           <p className="text-xs text-muted-foreground truncate">{s.email}</p>
                         </div>
-                        <span className="text-[11px] text-muted-foreground whitespace-nowrap">
+                        <span className="text-[11px] text-muted-foreground whitespace-nowrap tabular-nums">
                           {formatDateTime(s.createdAt)}
                         </span>
                       </li>
@@ -360,8 +350,8 @@ export function AdminOverview() {
                     <p className="text-xs text-muted-foreground">{t("common.submissions")}</p>
                   </div>
                 </div>
-                <Button variant="ghost" size="sm" className="gap-1 text-xs text-muted-foreground hover:text-accent" onClick={() => navigate(["admin", "submissions"])}>
-                  {t("common.viewAll")} <ArrowRight className="h-3 w-3" />
+                <Button variant="ghost" size="sm" className="gap-1 text-xs text-muted-foreground hover:text-primary" onClick={() => navigate(["admin", "submissions"])}>
+                  {t("common.viewAll")} <ArrowRight className="h-3 w-3 rtl-mirror" />
                 </Button>
               </div>
               <div className="p-2">
@@ -378,7 +368,7 @@ export function AdminOverview() {
                           <p className="text-sm font-medium text-foreground truncate">{s.studentName}</p>
                           <p className="text-xs text-muted-foreground truncate">{s.assignmentTitle}</p>
                         </div>
-                        <span className="text-[11px] text-muted-foreground whitespace-nowrap">
+                        <span className="text-[11px] text-muted-foreground whitespace-nowrap tabular-nums">
                           {formatDateTime(s.submittedAt)}
                         </span>
                       </li>
@@ -416,6 +406,37 @@ export function AdminOverview() {
   );
 }
 
+function SummaryTile({
+  icon,
+  label,
+  primary,
+  secondary,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  primary: string;
+  secondary: string;
+}) {
+  return (
+    <Card className="border-border bg-card p-3.5 shadow-sm">
+      <div className="flex items-center gap-3 min-w-0">
+        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-secondary text-primary shrink-0">
+          {icon}
+        </div>
+        <div className="min-w-0">
+          <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground truncate">
+            {label}
+          </p>
+          <p className="font-heading text-sm font-semibold text-foreground tabular-nums truncate">
+            {primary}
+          </p>
+          <p className="text-[11px] text-muted-foreground tabular-nums truncate">{secondary}</p>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
 function PremiumStatCard({
   icon,
   label,
@@ -428,12 +449,12 @@ function PremiumStatCard({
   label: string;
   value: number;
   hint?: string;
-  tone: "forest" | "sage" | "amber" | "green";
+  tone: "primary" | "soft" | "amber" | "green";
   urgent?: boolean;
 }) {
   const toneClasses = {
-    forest: "bg-primary/10 text-primary",
-    sage: "bg-soft-sage text-accent",
+    primary: "bg-primary/10 text-primary",
+    soft: "bg-secondary text-primary",
     amber: "bg-warning/15 text-warning",
     green: "bg-success/15 text-success",
   };
@@ -446,7 +467,7 @@ function PremiumStatCard({
           {icon}
         </div>
         <div className="min-w-0">
-          <p className="animate-count font-heading text-xl sm:text-2xl lg:text-[28px] font-bold text-foreground leading-none tracking-tight">
+          <p className="animate-count font-heading text-xl sm:text-2xl lg:text-[28px] font-bold text-foreground leading-none tracking-tight tabular-nums">
             {value.toLocaleString()}
           </p>
           <p className="mt-1.5 text-[13px] font-medium text-foreground/90 truncate">{label}</p>
@@ -459,8 +480,8 @@ function PremiumStatCard({
 
 function QuickActionButton({ icon, label, onClick }: { icon: React.ReactNode; label: string; onClick: () => void }) {
   return (
-    <Button variant="outline" size="sm" className="h-9 gap-2 border-border bg-card transition-all duration-200 hover:border-accent/40 hover:bg-soft-sage/50 hover:text-primary" onClick={onClick}>
-      <span className="text-accent">{icon}</span>
+    <Button variant="outline" size="sm" className="h-9 gap-2 border-border bg-card transition-all duration-200 hover:border-primary/40 hover:bg-secondary/60 hover:text-primary" onClick={onClick}>
+      <span className="text-primary">{icon}</span>
       {label}
     </Button>
   );

@@ -75,15 +75,20 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
   refreshUser: async () => {
     const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-    const timer = controller ? setTimeout(() => controller.abort(), 8000) : null;
+    const timer = controller ? setTimeout(() => controller.abort(), 20000) : null;
     try {
       const res = await authFetch("/api/auth/me", {
         cache: "no-store",
         credentials: "include",
         ...(controller ? { signal: controller.signal } : {}),
       });
-      if (!res.ok) {
+      if (res.status === 401 || res.status === 403) {
+        clearSessionToken();
         set({ user: null });
+        return;
+      }
+      if (!res.ok) {
+        // Transient server error — keep existing in-memory user if already logged in
         return;
       }
       const data = await res.json();
@@ -92,7 +97,10 @@ export const useAppStore = create<AppState>((set, get) => ({
       }
       set({ user: data.user ?? null });
     } catch {
-      set({ user: null });
+      // Transient network error / timeout — only clear if user wasn't already loaded
+      if (!get().user) {
+        set({ user: null });
+      }
     } finally {
       if (timer) clearTimeout(timer);
       set({ authLoading: false });

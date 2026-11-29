@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/shared/empty-state";
 import { useApiFetch } from "@/hooks/use-api";
-import { CheckCircle2, ArrowRight, TrendingUp, Clock, Star, ShieldCheck, Sparkles, Users } from "lucide-react";
+import { CheckCircle2, ArrowRight, TrendingUp, Clock, Star, ShieldCheck, Users } from "lucide-react";
 import { formatPrice, durationUnitLabel, type SubscriptionPlanPublic } from "@/types";
 import { useI18n } from "@/lib/i18n/store";
 
@@ -32,12 +32,12 @@ export function PlansPage() {
   return (
     <div>
       {/* Hero header */}
-      <section className="relative overflow-hidden border-b border-border bg-soft-sage/40">
+      <section className="relative overflow-hidden border-b border-border bg-[#EDF3F2]">
         <div
-          className="pointer-events-none absolute inset-0 -z-10 opacity-90"
+          className="pointer-events-none absolute inset-0 -z-10"
           style={{
             background:
-              "radial-gradient(circle at 80% 20%, rgba(120,151,134,0.18), transparent 55%), radial-gradient(circle at 10% 80%, rgba(52,79,66,0.06), transparent 55%)",
+              "radial-gradient(circle at 80% 20%, rgba(212,156,47,0.18), transparent 52%), radial-gradient(circle at 10% 80%, rgba(56,76,75,0.10), transparent 52%)",
           }}
         />
         <div className="mx-auto max-w-7xl px-4 md:px-6 lg:px-8 py-14 md:py-20">
@@ -58,7 +58,7 @@ export function PlansPage() {
               {stats && (
                 <span className="flex items-center gap-1.5 tabular-nums">
                   <Users className="h-3.5 w-3.5 text-accent" />
-                  {stats.students.toLocaleString()} {t("common.students")} · {stats.courses.toLocaleString()} {t("courses.courses")}
+                  {stats.students.toLocaleString()} {t("common.students")} · {stats.courses.toLocaleString()} {t("common.courses")}
                 </span>
               )}
             </div>
@@ -96,13 +96,13 @@ export function PlansPage() {
                 key={p.id}
                 className={`relative flex h-full flex-col p-6 shadow-sm transition-all duration-200 hover:shadow-md ${
                   p.isPopular
-                    ? "border-primary/60 ring-1 ring-primary/25 shadow-md"
+                    ? "border-[#D49C2F]/70 ring-1 ring-[#D49C2F]/30 shadow-md"
                     : "hover:border-accent/40"
                 }`}
               >
                 {p.isPopular && (
                   <div className="absolute -top-3 left-1/2 -translate-x-1/2">
-                    <Badge className="bg-primary text-primary-foreground shadow-sm">
+                    <Badge className="bg-[#D49C2F] text-[#1C2827] font-semibold shadow-sm border-0">
                       <Star className="h-3 w-3 fill-current" /> {t("common.popularPlan")}
                     </Badge>
                   </div>
@@ -135,7 +135,7 @@ export function PlansPage() {
                 {p.benefits.length > 0 && (
                   <div className="mb-6 rounded-lg bg-soft-sage/60 p-3.5">
                     <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-accent">
-                      <Sparkles className="h-3 w-3" /> {t("common.benefits")}
+                      <CheckCircle2 className="h-3 w-3" /> {t("common.benefits")}
                     </p>
                     <ul className="space-y-1.5">
                       {p.benefits.map((b, i) => (
@@ -150,10 +150,10 @@ export function PlansPage() {
                 <Button
                   onClick={() => navigate(["register"], { planId: p.id })}
                   variant={p.isPopular ? "default" : "outline"}
-                  className={`h-11 sm:h-10 w-full gap-2 ${
+                  className={`h-11 sm:h-10 w-full gap-2 rounded-full font-semibold ${
                     p.isPopular
-                      ? "bg-primary text-primary-foreground hover:bg-primary/90"
-                      : "border-border bg-card hover:bg-soft-sage"
+                      ? "bg-[#D49C2F] text-[#1C2827] hover:bg-[#C48D23]"
+                      : "border-primary/25 bg-card text-foreground hover:bg-soft-sage"
                   }`}
                 >
                   {t("common.selectPlan")}

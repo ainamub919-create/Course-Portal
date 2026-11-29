@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { ensureLearningResourcesSchema } from "@/lib/ensure-learning-resources";
 
 /**
  * GET /api/public/universities/[id]
@@ -29,6 +30,7 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
+  await ensureLearningResourcesSchema(db);
 
   const university = await db.university.findUnique({
     where: { id },
@@ -43,6 +45,10 @@ export async function GET(
       contactPhone: true,
       location: true,
       socialLinks: true,
+      level1Id: true,
+      level2Id: true,
+      level1: { select: { name: true } },
+      level2: { select: { name: true } },
     },
   });
 
@@ -124,6 +130,10 @@ export async function GET(
       contactEmail: university.contactEmail,
       contactPhone: university.contactPhone,
       location: university.location,
+      level1Id: university.level1Id || null,
+      level1Name: university.level1?.name || null,
+      level2Id: university.level2Id || null,
+      level2Name: university.level2?.name || null,
       socialLinks,
     },
     courses: enriched,

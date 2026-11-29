@@ -136,6 +136,8 @@ export async function GET() {
         else if (ratio <= 0.75) studentCompletionBuckets.advanced++;
         else studentCompletionBuckets.completed++;
       }
+    } else if (studentIdsRaw.length > 0) {
+      studentCompletionBuckets.notStarted = studentIdsRaw.length;
     }
 
     return NextResponse.json({

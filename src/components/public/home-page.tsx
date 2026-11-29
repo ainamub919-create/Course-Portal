@@ -7,11 +7,11 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/shared/empty-state";
 import { CourseThumbnail } from "@/components/shared/course-thumbnail";
-import { UniversityBadge } from "@/components/shared/university-badge";
+import { UniversityBadge, UniversityLogo } from "@/components/shared/university-badge";
 import { useApiFetch } from "@/hooks/use-api";
 import {
   ArrowRight, BookOpen, Award, Users, Clock, CheckCircle2,
-  Sparkles, GraduationCap, Video, FileText, ShieldCheck, Star, TrendingUp,
+  GraduationCap, Video, FileText, ShieldCheck, Star, TrendingUp,
   Building2, PlayCircle, Timer, Trophy, ChevronDown, Handshake
 } from "lucide-react";
 import { formatPrice, durationUnitLabel, type CoursePublic, type SubscriptionPlanPublic } from "@/types";
@@ -67,22 +67,22 @@ export function HomePage() {
   return (
     <div>
       {/* ─────────── Hero ─────────── */}
-      <section className="relative overflow-hidden border-b border-border bg-soft-sage/40">
+      <section className="relative overflow-hidden border-b border-border bg-[#EDF3F2]">
         <div
-          className="pointer-events-none absolute inset-0 -z-10 opacity-90"
+          className="pointer-events-none absolute inset-0 -z-10"
           style={{
             background:
-              "radial-gradient(circle at 80% 20%, rgba(91,84,217,0.12), transparent 55%), radial-gradient(circle at 10% 80%, rgba(91,84,217,0.06), transparent 55%)",
+              "radial-gradient(circle at 82% 18%, rgba(212,156,47,0.18), transparent 48%), radial-gradient(circle at 12% 85%, rgba(56,76,75,0.10), transparent 52%)",
           }}
         />
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-12 sm:py-16 lg:py-24">
-          <div className="grid items-center gap-10 lg:grid-cols-2 lg:gap-16">
+          <div className="grid items-center gap-10 lg:grid-cols-2 lg:gap-14">
             {/* Left column */}
             <div className="space-y-6 animate-fade-in-up">
-              <p className="text-xs font-semibold uppercase tracking-wider text-accent">
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-accent">
                 {t("public.heroLabel")}
               </p>
-              <h1 className="font-heading text-3xl font-bold leading-[1.12] tracking-tight text-foreground sm:text-4xl lg:text-[46px] text-balance">
+              <h1 className="font-heading text-3xl font-bold leading-[1.10] tracking-tight text-foreground sm:text-4xl lg:text-[46px] text-balance">
                 {t("public.heroTitleAlt")}
               </h1>
               <p className="text-base text-muted-foreground max-w-xl leading-relaxed md:text-lg">
@@ -92,7 +92,7 @@ export function HomePage() {
                 <Button
                   size="lg"
                   onClick={() => navigate(["courses"])}
-                  className="gap-2 h-11 px-6 bg-primary text-primary-foreground hover:bg-primary/90 whitespace-nowrap"
+                  className="gap-2 h-11 px-6 bg-[#D49C2F] text-[#1C2827] font-semibold hover:bg-[#C48D23] shadow-sm whitespace-nowrap rounded-full"
                 >
                   {t("common.exploreCourses")}
                   <ArrowRight className="h-4 w-4 rtl-mirror" />
@@ -105,9 +105,9 @@ export function HomePage() {
                     if (el) el.scrollIntoView({ behavior: "smooth" });
                     else navigate(["courses"]);
                   }}
-                  className="gap-2 h-11 px-6 border-border bg-card hover:bg-soft-sage whitespace-nowrap"
+                  className="gap-2 h-11 px-6 border-primary/25 bg-card text-foreground hover:bg-soft-sage whitespace-nowrap rounded-full"
                 >
-                  <Building2 className="h-4 w-4" />
+                  <Building2 className="h-4 w-4 text-primary" />
                   {t("public.discoverUniversities")}
                 </Button>
               </div>
@@ -124,108 +124,112 @@ export function HomePage() {
               </div>
             </div>
 
-            {/* Right column — visual composition */}
+            {/* Right column — Deep Forest-Slate showcase anchored by Warm Amber-Gold orb */}
             <div className="relative animate-fade-in-up">
-              <div className="relative space-y-4">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none hidden sm:block absolute -top-8 -right-8 h-36 w-36 rounded-full bg-[#D49C2F] opacity-90 shadow-lg"
+              />
+              <div className="forest-analytics-panel relative rounded-2xl border border-white/10 p-5 sm:p-6 text-white shadow-[0_18px_42px_rgba(43,59,58,0.22)] space-y-4">
                 {/* Top: university identity strip */}
-                <div className="rounded-lg border border-border bg-card p-4 shadow-sm">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                        <GraduationCap className="h-5 w-5" />
-                      </div>
-                      <div>
-                        <p className="font-heading text-sm font-semibold tracking-tight text-foreground">
-                          {t("public.multiUniversityCatalog")}
-                        </p>
-                        <p className="text-xs text-muted-foreground">{t("public.browseCoursesAcrossInstitutions")}</p>
-                      </div>
+                <div className="flex items-center justify-between gap-3 border-b border-white/10 pb-4">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#D49C2F]/20 text-[#E5B349] ring-1 ring-[#D49C2F]/35">
+                      <GraduationCap className="h-5 w-5" />
                     </div>
-                    <Badge className="bg-success/15 text-success hover:bg-success/15" variant="secondary">
-                      {t("public.live")}
-                    </Badge>
+                    <div className="min-w-0">
+                      <p className="font-heading text-sm font-semibold tracking-tight text-white truncate">
+                        {t("public.multiUniversityCatalog")}
+                      </p>
+                      <p className="text-xs text-[#B7C7C5] truncate">
+                        {t("public.browseCoursesAcrossInstitutions")}
+                      </p>
+                    </div>
                   </div>
-                  <div className="mt-3 flex flex-wrap items-center gap-2">
-                    {universities.slice(0, 4).map((u) => (
-                      <button
-                        key={u.id}
-                        type="button"
-                        onClick={() => navigate(["universities", u.id])}
-                        className="inline-flex items-center gap-1.5 rounded-md border border-border bg-muted/50 px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:border-primary/40 hover:bg-soft-sage"
-                      >
-                        {u.logo ? (
-                          <img src={u.logo} alt="" className="h-3.5 w-3.5 rounded object-cover" />
-                        ) : (
-                          <Building2 className="h-3 w-3 text-accent" />
-                        )}
-                        <span className="truncate max-w-[140px]">{u.name}</span>
-                      </button>
-                    ))}
-                    {universities.length === 0 && (
-                      <span className="text-xs text-muted-foreground">{t("empty.noUniversities")}</span>
-                    )}
-                  </div>
+                  <span className="shrink-0 text-xs font-semibold text-[#5CC898]">
+                    {t("public.live")}
+                  </span>
                 </div>
 
-                {/* Middle: featured course card */}
+                {/* Partner university quick-links */}
+                <div className="flex flex-wrap items-center gap-2">
+                  {universities.slice(0, 4).map((u) => (
+                    <button
+                      key={u.id}
+                      type="button"
+                      onClick={() => navigate(["universities", u.id])}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[#2B3B3A] px-3 py-1.5 text-xs font-medium text-white transition-colors hover:border-[#D49C2F] hover:text-[#E5B349]"
+                    >
+                      <UniversityLogo
+                        src={u.logo}
+                        alt=""
+                        className="h-3.5 w-3.5 rounded object-cover"
+                        fallback={<Building2 className="h-3 w-3 text-[#E5B349]" />}
+                      />
+                      <span className="truncate max-w-[140px]">{u.name}</span>
+                    </button>
+                  ))}
+                  {universities.length === 0 && (
+                    <span className="text-xs text-[#B7C7C5]">{t("empty.noUniversities")}</span>
+                  )}
+                </div>
+
+                {/* Featured course card inside forest panel */}
                 {featured[0] && (
                   <button
                     type="button"
                     onClick={() => navigate(["courses"])}
-                    className="w-full text-start rounded-lg border border-border bg-card p-4 shadow-sm transition-all duration-200 hover:shadow-md hover:border-accent/40"
+                    className="w-full text-start rounded-xl border border-white/10 bg-[#2B3B3A]/90 p-4 transition-all duration-200 hover:border-[#D49C2F]/50 hover:bg-[#22302F]"
                   >
                     <div className="flex items-start gap-3">
-                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-soft-sage text-accent">
-                        <PlayCircle className="h-6 w-6" />
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#D49C2F] text-[#1C2827]">
+                        <PlayCircle className="h-5 w-5" />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <div className="mb-1 flex items-center gap-2 text-xs text-muted-foreground">
-                          <span className="font-semibold text-primary">
+                        <div className="mb-1 flex items-center gap-2 text-xs text-[#B7C7C5]">
+                          <span className="font-semibold text-[#E5B349]">
                             {featured[0].accessType === "FREE" ? t("common.free") : t("common.paid")}
                           </span>
                           {featured[0].category && (
                             <>
                               <span aria-hidden="true">·</span>
-                              <span>{featured[0].category}</span>
+                              <span className="truncate">{featured[0].category}</span>
                             </>
                           )}
                         </div>
-                        <p className="font-heading text-sm font-semibold tracking-tight text-foreground line-clamp-1">
+                        <p className="font-heading text-sm font-semibold tracking-tight text-white line-clamp-1">
                           {featured[0].title}
                         </p>
-                        <p className="mt-0.5 text-xs text-muted-foreground line-clamp-1">
+                        <p className="mt-0.5 text-xs text-[#B7C7C5] line-clamp-1">
                           {featured[0].description || t("courses.noDescription")}
                         </p>
                       </div>
                     </div>
-                    <div className="mt-3 flex items-center justify-between border-t border-border pt-3 text-xs text-muted-foreground tabular-nums">
+                    <div className="mt-3 flex items-center justify-between border-t border-white/10 pt-3 text-xs text-[#CFE0DE] tabular-nums">
                       <span className="flex items-center gap-1.5">
-                        <Video className="h-3.5 w-3.5 text-accent" /> {featured[0].videosCount} {t("courses.lessons")}
+                        <Video className="h-3.5 w-3.5 text-[#E5B349]" /> {featured[0].videosCount} {t("courses.lessons")}
                       </span>
                       <span className="flex items-center gap-1.5">
-                        <BookOpen className="h-3.5 w-3.5 text-accent" /> {featured[0].topicsCount} {t("courses.topics")}
+                        <BookOpen className="h-3.5 w-3.5 text-[#E5B349]" /> {featured[0].topicsCount} {t("courses.topics")}
                       </span>
                     </div>
                   </button>
                 )}
 
-                {/* Bottom: certificate preview */}
-                <div className="rounded-lg border border-border bg-card p-4 shadow-sm">
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-success/15 text-success">
-                      <Trophy className="h-5 w-5" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="font-heading text-sm font-semibold tracking-tight text-foreground">
-                        {t("public.certificateEarnedShort")}
-                      </p>
-                      <p className="text-xs text-muted-foreground">{t("public.verifiableId")} · {t("public.feature.certificates")}</p>
-                    </div>
-                    <ShieldCheck className="h-5 w-5 text-success shrink-0" />
+                {/* Bottom: verified certificate preview */}
+                <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 p-3.5">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#2E7D5B]/30 text-[#5CC898]">
+                    <Trophy className="h-5 w-5" />
                   </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-heading text-sm font-semibold tracking-tight text-white">
+                      {t("public.certificateEarnedShort")}
+                    </p>
+                    <p className="text-xs text-[#B7C7C5]">{t("public.verifiableId")} · {t("public.feature.certificates")}</p>
+                  </div>
+                  <ShieldCheck className="h-5 w-5 text-[#E5B349] shrink-0" />
                 </div>
               </div>
-              <div className="hidden lg:block absolute -bottom-4 -right-4 -z-10 h-full w-full rounded-lg border border-accent/20 bg-soft-sage/50" />
             </div>
           </div>
         </div>
@@ -306,17 +310,16 @@ export function HomePage() {
                 onClick={() => navigate(["universities", u.id])}
               >
                 <div className="flex items-center gap-4">
-                  {u.logo ? (
-                    <img
-                      src={u.logo}
-                      alt={`${u.name} logo`}
-                      className="h-12 w-12 rounded-lg object-cover bg-white ring-1 ring-border"
-                    />
-                  ) : (
-                    <span className="flex h-12 w-12 items-center justify-center rounded-lg bg-primary text-primary-foreground ring-1 ring-primary/30">
-                      <Building2 className="h-5 w-5" />
-                    </span>
-                  )}
+                  <UniversityLogo
+                    src={u.logo}
+                    alt={`${u.name} logo`}
+                    className="h-12 w-12 rounded-lg object-cover bg-white ring-1 ring-border"
+                    fallback={
+                      <span className="flex h-12 w-12 items-center justify-center rounded-lg bg-primary text-primary-foreground ring-1 ring-primary/30">
+                        <Building2 className="h-5 w-5" />
+                      </span>
+                    }
+                  />
                   <div className="min-w-0 flex-1">
                     <h3 className="font-heading text-base font-semibold tracking-tight text-foreground line-clamp-1 transition-colors group-hover:text-primary">
                       {u.name}
@@ -328,7 +331,7 @@ export function HomePage() {
                 </div>
                 <div className="mt-4 flex items-center justify-between border-t border-border pt-3">
                   <span className="text-xs text-muted-foreground">{t("public.exploreCatalog")}</span>
-                  <ArrowRight className="h-4 w-4 text-accent transition-transform group-hover:translate-x-0.5" />
+                  <ArrowRight className="h-4 w-4 text-accent transition-transform group-hover:translate-x-0.5 rtl-mirror" />
                 </div>
               </Card>
             ))}
@@ -354,7 +357,7 @@ export function HomePage() {
               className="gap-2 h-9 border-border bg-card hover:bg-soft-sage"
             >
               {t("public.viewAllCourses")}
-              <ArrowRight className="h-4 w-4" />
+              <ArrowRight className="h-4 w-4 rtl-mirror" />
             </Button>
           </div>
 
@@ -462,23 +465,24 @@ export function HomePage() {
 
             {/* Visual: assessment mockup */}
             <div className="relative">
-              <div className="rounded-lg border border-border bg-card p-6 shadow-sm">
-                <div className="mb-4 flex items-center justify-between border-b border-border pb-4">
+              <div className="rounded-2xl border border-border bg-card overflow-hidden shadow-sm">
+                <div className="flex items-center justify-between bg-[#384C4B] px-6 py-4 text-white">
                   <div className="flex items-center gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#D49C2F] text-[#1C2827]">
                       <Timer className="h-5 w-5" />
                     </div>
                     <div>
-                      <p className="font-heading text-sm font-semibold tracking-tight text-foreground">
+                      <p className="font-heading text-sm font-semibold tracking-tight text-white">
                         {t("public.assessmentMockup")}
                       </p>
-                      <p className="text-xs text-muted-foreground">{t("public.question2Of5")}</p>
+                      <p className="text-xs text-[#CFE0DE]">{t("public.question2Of5")}</p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-1.5 rounded-full bg-warning/15 px-2.5 py-1 text-xs font-medium text-warning">
+                  <div className="flex items-center gap-1.5 rounded-full bg-[#2B3B3A] px-3 py-1 text-xs font-semibold text-[#E5B349] tabular-nums">
                     <Clock className="h-3 w-3" /> 00:47
                   </div>
                 </div>
+                <div className="p-6">
                 <p className="text-sm font-medium text-foreground">
                   {t("public.contentFunnelQuestion")}
                 </p>
@@ -514,8 +518,9 @@ export function HomePage() {
                     <ShieldCheck className="h-3.5 w-3.5" /> {t("public.verifiedProgress")}
                   </span>
                 </div>
+                </div>
               </div>
-              <div className="absolute -bottom-3 -right-3 -z-10 h-full w-full rounded-lg border border-accent/20 bg-soft-sage/40" />
+              <div className="hidden lg:block absolute -bottom-3 -right-3 -z-10 h-full w-full rounded-2xl border border-[#D49C2F]/25 bg-soft-sage" />
             </div>
           </div>
         </div>
@@ -588,7 +593,7 @@ export function HomePage() {
                 <Button
                   size="lg"
                   onClick={() => navigate(["register"])}
-                  className="gap-2 h-11 px-6 bg-primary text-primary-foreground hover:bg-primary/90"
+                  className="gap-2 h-11 px-6 bg-[#D49C2F] text-[#1C2827] font-semibold hover:bg-[#C48D23] rounded-full shadow-sm"
                 >
                   <Handshake className="h-4 w-4" />
                   {t("public.becomePartner")}
@@ -597,7 +602,7 @@ export function HomePage() {
                   size="lg"
                   variant="outline"
                   onClick={() => navigate(["about"])}
-                  className="h-11 px-6 border-border bg-card hover:bg-soft-sage"
+                  className="h-11 px-6 border-border bg-card hover:bg-soft-sage rounded-full"
                 >
                   {t("public.learnMore")}
                 </Button>
@@ -676,29 +681,28 @@ export function HomePage() {
       </section>
 
       {/* ─────────── CTA ─────────── */}
-      <section className="hero-gradient bg-primary text-primary-foreground">
+      <section className="hero-gradient text-primary-foreground border-t border-white/10">
         <div className="mx-auto max-w-7xl px-4 md:px-6 lg:px-8 py-16 text-center md:py-20">
-          <h2 className="font-heading text-2xl font-semibold tracking-tight md:text-[32px]">
+          <h2 className="font-heading text-2xl font-semibold tracking-tight md:text-[32px] text-balance">
             {t("public.readyToStartJourney")}
           </h2>
-          <p className="mx-auto mt-3 max-w-xl text-sm text-primary-foreground/80 md:text-base">
+          <p className="mx-auto mt-3 max-w-xl text-sm text-[#CFE0DE] md:text-base">
             {t("public.ctaCreateAccount")}
           </p>
           <div className="mt-7 flex flex-wrap justify-center gap-3">
             <Button
               size="lg"
-              variant="secondary"
               onClick={() => navigate(["register"])}
-              className="gap-2 h-11 px-6 bg-primary-foreground text-primary hover:bg-primary-foreground/90"
+              className="gap-2 h-11 px-6 bg-[#D49C2F] text-[#1C2827] font-semibold hover:bg-[#C48D23] rounded-full shadow-sm"
             >
               {t("common.getStarted")}
-              <ArrowRight className="h-4 w-4" />
+              <ArrowRight className="h-4 w-4 rtl-mirror" />
             </Button>
             <Button
               size="lg"
               variant="outline"
               onClick={() => navigate(["courses"])}
-              className="h-11 border-primary-foreground/30 bg-transparent px-6 text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground"
+              className="h-11 border-white/25 bg-transparent px-6 text-white hover:bg-white/10 hover:text-white rounded-full"
             >
               {t("public.browseCoursesShort")}
             </Button>
@@ -713,7 +717,7 @@ function CourseCardMini({ course, onOpen }: { course: CoursePublic; onOpen: () =
   const { t } = useI18n();
   return (
     <Card
-      className="group card-glow cursor-pointer overflow-hidden p-0 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-accent/40"
+      className="group card-elevated cursor-pointer overflow-hidden p-0 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-accent/40"
       onClick={onOpen}
     >
       <div className="relative h-44 overflow-hidden bg-muted">
@@ -725,25 +729,19 @@ function CourseCardMini({ course, onOpen }: { course: CoursePublic; onOpen: () =
           className="h-full w-full"
           showPlayOverlay
         />
-        <div className="absolute top-3 left-3 flex gap-1.5">
-          <Badge
-            variant={course.accessType === "FREE" ? "secondary" : "default"}
-            className={
-              course.accessType === "FREE"
-                ? "bg-success/15 text-success hover:bg-success/20"
-                : "bg-primary text-primary-foreground"
-            }
-          >
-            {course.accessType === "FREE" ? t("common.free") : t("common.paid")}
-          </Badge>
-          {course.category && (
-            <Badge variant="outline" className="border-border bg-background/85 backdrop-blur">
-              {course.category}
-            </Badge>
-          )}
-        </div>
       </div>
       <CardContent className="space-y-2.5 p-5">
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <span className={course.accessType === "FREE" ? "font-semibold text-success" : "font-semibold text-accent"}>
+            {course.accessType === "FREE" ? t("common.free") : t("common.paid")}
+          </span>
+          {course.category && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span className="truncate">{course.category}</span>
+            </>
+          )}
+        </div>
         <h3 className="font-heading text-[15px] font-semibold tracking-tight text-foreground line-clamp-1 transition-colors group-hover:text-primary">
           {course.title}
         </h3>
@@ -753,7 +751,7 @@ function CourseCardMini({ course, onOpen }: { course: CoursePublic; onOpen: () =
         <p className="min-h-[2.5rem] text-sm text-muted-foreground line-clamp-2">
           {course.description || t("courses.noDescription")}
         </p>
-        <div className="flex items-center gap-4 border-t border-border pt-3 text-xs text-muted-foreground">
+        <div className="flex items-center gap-4 border-t border-border pt-3 text-xs text-muted-foreground tabular-nums">
           <span className="flex items-center gap-1.5">
             <BookOpen className="h-3.5 w-3.5" /> {course.topicsCount} {t("courses.topics")}
           </span>
@@ -761,8 +759,8 @@ function CourseCardMini({ course, onOpen }: { course: CoursePublic; onOpen: () =
             <Video className="h-3.5 w-3.5" /> {course.videosCount} {t("courses.lessons")}
           </span>
           {course.accessType === "PAID" && course.planNames.length > 0 && (
-            <span className="flex items-center gap-1.5 text-accent">
-              <ShieldCheck className="h-3.5 w-3.5" /> {course.planNames.join(", ")}
+            <span className="flex items-center gap-1.5 text-accent truncate">
+              <ShieldCheck className="h-3.5 w-3.5 shrink-0" /> {course.planNames.join(", ")}
             </span>
           )}
         </div>
@@ -777,13 +775,13 @@ function PlanCard({ plan, onSelect }: { plan: SubscriptionPlanPublic; onSelect: 
     <Card
       className={`relative flex flex-col ${plan.isPopular ? "card-glow" : "card-elevated"} p-6 transition-all duration-200 hover:shadow-md ${
         plan.isPopular
-          ? "border-accent/60 ring-1 ring-accent/25 shadow-md"
+          ? "border-[#D49C2F]/70 ring-1 ring-[#D49C2F]/30 shadow-md"
           : "hover:border-accent/40"
       }`}
     >
       {plan.isPopular && (
         <div className="absolute -top-3 left-1/2 -translate-x-1/2">
-          <Badge className="bg-primary text-primary-foreground shadow-sm">
+          <Badge className="bg-[#D49C2F] text-[#1C2827] font-semibold shadow-sm border-0">
             <Star className="h-3 w-3 fill-current" /> {t("common.popularPlan")}
           </Badge>
         </div>
@@ -796,7 +794,7 @@ function PlanCard({ plan, onSelect }: { plan: SubscriptionPlanPublic; onSelect: 
           <p className="mt-1 text-sm text-muted-foreground line-clamp-2">{plan.description}</p>
         )}
       </div>
-      <div className="mb-5">
+      <div className="mb-5 tabular-nums">
         <span className="font-heading text-3xl font-bold tracking-tight text-foreground">
           {formatPrice(plan.price, plan.currency)}
         </span>
@@ -809,7 +807,7 @@ function PlanCard({ plan, onSelect }: { plan: SubscriptionPlanPublic; onSelect: 
       <ul className="mb-6 flex-1 space-y-2.5">
         {plan.features.slice(0, 6).map((f, i) => (
           <li key={i} className="flex items-start gap-2 text-sm text-foreground">
-            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" />
             <span>{f}</span>
           </li>
         ))}
@@ -820,14 +818,14 @@ function PlanCard({ plan, onSelect }: { plan: SubscriptionPlanPublic; onSelect: 
       <Button
         onClick={onSelect}
         variant={plan.isPopular ? "default" : "outline"}
-        className={`h-10 w-full gap-2 ${
+        className={`h-10 w-full gap-2 rounded-full font-semibold ${
           plan.isPopular
-            ? "bg-primary text-primary-foreground hover:bg-primary/90"
-            : "border-border bg-card hover:bg-soft-sage"
+            ? "bg-[#D49C2F] text-[#1C2827] hover:bg-[#C48D23]"
+            : "border-primary/25 bg-card text-foreground hover:bg-soft-sage"
         }`}
       >
         {t("common.selectPlan")}
-        <ArrowRight className="h-4 w-4" />
+        <ArrowRight className="h-4 w-4 rtl-mirror" />
       </Button>
     </Card>
   );

@@ -22,6 +22,13 @@ import {
 } from "lucide-react";
 import { formatDateTime, formatDate } from "@/types";
 import { useI18n } from "@/lib/i18n/store";
+import {
+  toDownloadUrl,
+  isBrowserPreviewableDoc,
+  isImageDoc,
+  getFileExtensionLabel,
+  normalizeUploadUrl,
+} from "@/lib/upload-url";
 
 interface AssignmentItem {
   id: string;
@@ -161,10 +168,8 @@ function AssignmentCard({
   function handleDownloadBrief() {
     if (assignment.fileUrl) {
       const a = document.createElement("a");
-      a.href = assignment.fileUrl;
+      a.href = toDownloadUrl(assignment.fileUrl, assignment.title);
       a.download = "";
-      a.target = "_blank";
-      a.rel = "noreferrer";
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -350,9 +355,8 @@ function AssignmentCard({
                 </p>
               )}
               <a
-                href={assignment.submission.fileUrl}
-                target="_blank"
-                rel="noreferrer"
+                href={toDownloadUrl(assignment.submission.fileUrl, `${assignment.title}-submission`)}
+                download=""
                 className="inline-flex items-center gap-2 text-sm text-accent hover:underline"
               >
                 <Download className="h-3.5 w-3.5" /> {t("assignments.viewYourSubmission")}
@@ -466,24 +470,51 @@ function AssignmentCard({
                     Assignment Brief
                   </p>
                   <div className="flex items-center gap-2">
-                    <a
-                      href={assignment.fileUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline"
-                    >
-                      <ExternalLink className="h-3 w-3" /> Open in new tab
-                    </a>
+                    {isBrowserPreviewableDoc(assignment.fileUrl) && (
+                      <a
+                        href={normalizeUploadUrl(assignment.fileUrl)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline"
+                      >
+                        <ExternalLink className="h-3 w-3" /> Open in new tab
+                      </a>
+                    )}
                     <Button size="sm" variant="outline" onClick={handleDownloadBrief} className="gap-1.5 h-8">
                       <Download className="h-3.5 w-3.5" /> Download
                     </Button>
                   </div>
                 </div>
-                <iframe
-                  src={assignment.fileUrl}
-                  title={assignment.title}
-                  className="w-full h-[360px] rounded-lg border border-border bg-background"
-                />
+                {isImageDoc(assignment.fileUrl) ? (
+                  <img
+                    src={normalizeUploadUrl(assignment.fileUrl)}
+                    alt={assignment.title}
+                    className="w-full max-h-[380px] object-contain rounded-lg border border-border bg-muted/20"
+                  />
+                ) : isBrowserPreviewableDoc(assignment.fileUrl) ? (
+                  <iframe
+                    src={normalizeUploadUrl(assignment.fileUrl)}
+                    title={assignment.title}
+                    className="w-full h-[360px] rounded-lg border border-border bg-background"
+                  />
+                ) : (
+                  <div className="flex flex-col items-center justify-center gap-3 rounded-lg border border-border bg-muted/30 p-6 text-center">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-accent/15 text-accent">
+                      <FileText className="h-6 w-6" />
+                    </div>
+                    <div className="space-y-1">
+                      <p className="text-sm font-medium text-foreground">
+                        {getFileExtensionLabel(assignment.fileUrl)} Document Attached
+                      </p>
+                      <p className="text-xs text-muted-foreground max-w-sm">
+                        Inline browser preview is not available for {getFileExtensionLabel(assignment.fileUrl)} files. Download the file to open it in your document viewer.
+                      </p>
+                    </div>
+                    <Button size="sm" onClick={handleDownloadBrief} className="gap-1.5">
+                      <Download className="h-3.5 w-3.5" /> Download {getFileExtensionLabel(assignment.fileUrl)} File
+                    </Button>
+                  </div>
+                )}
               </div>
             ) : (
               <div className="flex justify-end pt-2">

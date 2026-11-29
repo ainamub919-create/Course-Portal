@@ -19,7 +19,21 @@ export async function getPlatformSettings(): Promise<PlatformBranding> {
       select: { appName: true, logoUrl: true },
     });
     const appName = row?.appName?.trim() || DEFAULT_APP_NAME;
-    const logoUrl = row?.logoUrl || null;
+    let logoUrl = row?.logoUrl || null;
+    if (logoUrl && (logoUrl.startsWith("/uploads/") || logoUrl.startsWith("/api/uploads/"))) {
+      const uploadsRoot = path.resolve(process.cwd(), "public", "uploads");
+      const rel = logoUrl.replace(/^\/(?:api\/)?uploads\//, "");
+      const resolved = path.resolve(uploadsRoot, rel);
+      if (!resolved.startsWith(uploadsRoot + path.sep)) {
+        logoUrl = null;
+      } else {
+        try {
+          await fs.access(resolved);
+        } catch {
+          logoUrl = null;
+        }
+      }
+    }
     return { appName, logoUrl };
   } catch {
     return { appName: DEFAULT_APP_NAME, logoUrl: null };
@@ -36,8 +50,9 @@ const MIME_BY_EXT: Record<string, string> = {
 };
 
 /**
- * Converts a local `/uploads/...` asset path into a self-contained base64 data URI
- * so certificate previews and downloaded HTML/PDF files render images offline cleanly.
+ * Converts a local `/uploads/...` or `/api/uploads/...` asset path into a
+ * self-contained base64 data URI so certificate previews and downloaded
+ * HTML/PDF files render images offline cleanly.
  */
 export async function resolvePublicUploadAsDataUri(
   url: string | null | undefined
@@ -46,12 +61,12 @@ export async function resolvePublicUploadAsDataUri(
   if (url.startsWith("data:") || /^https?:\/\//i.test(url)) {
     return url;
   }
-  if (!url.startsWith("/uploads/")) {
+  if (!url.startsWith("/uploads/") && !url.startsWith("/api/uploads/")) {
     return null;
   }
 
   const uploadsRoot = path.resolve(process.cwd(), "public", "uploads");
-  const rel = url.replace(/^\/uploads\//, "");
+  const rel = url.replace(/^\/(?:api\/)?uploads\//, "");
   const resolved = path.resolve(uploadsRoot, rel);
   if (!resolved.startsWith(uploadsRoot + path.sep)) {
     return null;
@@ -63,6 +78,6 @@ export async function resolvePublicUploadAsDataUri(
     const mime = MIME_BY_EXT[ext] || "image/png";
     return `data:${mime};base64,${buf.toString("base64")}`;
   } catch {
-    return url;
+    return null;
   }
 }

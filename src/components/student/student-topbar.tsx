@@ -55,10 +55,7 @@ export function StudentTopbar({ onToggleSidebar }: { onToggleSidebar: () => void
     .toUpperCase();
 
   return (
-    <header className="shadow-premium sticky top-0 z-30 flex h-16 items-center justify-between gap-2 sm:gap-4 border-b border-border bg-background px-3 sm:px-4 md:px-6 transition-shadow duration-300">
-      {/* Subtle accent underline */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-accent/30 to-transparent" />
-
+    <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-2 sm:gap-4 border-b border-border bg-card/90 backdrop-blur px-3 sm:px-4 md:px-6 shadow-[0_1px_4px_rgba(56,76,75,0.05)] transition-shadow duration-300">
       <div className="flex items-center gap-3 min-w-0 flex-1">
         <Button
           variant="ghost"
@@ -77,19 +74,17 @@ export function StudentTopbar({ onToggleSidebar }: { onToggleSidebar: () => void
 
       <div className="flex items-center gap-2 sm:gap-3 shrink-0">
         <LanguageSwitcher />
-        {/* Accent "Student" badge */}
-        <div className="hidden items-center gap-1.5 rounded-full border border-accent/20 bg-gradient-to-r from-accent/10 to-accent/5 px-3 py-1 text-xs font-semibold text-accent shadow-sm transition-colors duration-200 sm:flex">
-          <GraduationCap className="h-3.5 w-3.5" />
+        <div className="hidden items-center gap-1.5 rounded-full border border-border bg-soft-sage px-3 py-1 text-xs font-semibold text-primary whitespace-nowrap sm:flex">
+          <GraduationCap className="h-3.5 w-3.5 text-accent" />
           <span>{t("student.student")}</span>
         </div>
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button className="flex items-center gap-2 rounded-lg p-1 pe-2 transition-all duration-200 hover:bg-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
-              {/* Ringed avatar */}
-              <Avatar className="h-8 w-8 ring-2 ring-accent/30 ring-offset-2 ring-offset-background transition-shadow duration-200 shrink-0">
+              <Avatar className="h-8 w-8 ring-2 ring-[#D49C2F]/60 ring-offset-2 ring-offset-card transition-shadow duration-200 shrink-0">
                 {user?.profilePhoto ? <AvatarImage src={user.profilePhoto} alt={user?.name || ""} /> : null}
-                <AvatarFallback className="bg-gradient-to-br from-primary to-accent text-xs font-semibold text-primary-foreground">{initials}</AvatarFallback>
+                <AvatarFallback className="bg-primary text-xs font-semibold text-[#E5B349]">{initials}</AvatarFallback>
               </Avatar>
               <div className="hidden text-start sm:block min-w-0">
                 <p className="text-sm font-semibold leading-none text-foreground truncate">{user?.name}</p>

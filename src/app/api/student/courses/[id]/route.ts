@@ -69,7 +69,7 @@ export async function GET(
     const videoIds = course.topics.flatMap((t) => t.videos.map((v) => v.id));
     const assignmentIds = course.assignments.map((a) => a.id);
 
-    const [progressRows, videoQuestionsCount, passedAssessments, submissions, certificate] = await Promise.all([
+    const [progressRows, videoQuestionsCount, assessments, submissions, certificate] = await Promise.all([
       db.videoProgress.findMany({
         where: { studentId: user.id, videoId: { in: videoIds } },
         select: {
@@ -90,8 +90,8 @@ export async function GET(
           })
         : Promise.resolve([] as { videoId: string; _count: { id: number } }[]),
       db.videoAssessment.findMany({
-        where: { studentId: user.id, videoId: { in: videoIds }, passed: true },
-        select: { videoId: true },
+        where: { studentId: user.id, videoId: { in: videoIds } },
+        select: { videoId: true, passed: true, attempts: true, score: true },
       }),
       assignmentIds.length > 0
         ? db.assignmentSubmission.findMany({
@@ -115,7 +115,8 @@ export async function GET(
 
     const progressMap = new Map(progressRows.map((p) => [p.videoId, p]));
     const questionCountMap = new Map(videoQuestionsCount.map((q) => [q.videoId, q._count.id]));
-    const passedAssessmentSet = new Set(passedAssessments.map((a) => a.videoId));
+    const assessmentMap = new Map(assessments.map((a) => [a.videoId, a]));
+    const passedAssessmentSet = new Set(assessments.filter((a) => a.passed).map((a) => a.videoId));
     const submissionByAssignment = new Map(submissions.map((s) => [s.assignmentId, s]));
 
     // ─── Compute completion stats inline (avoids 5 extra DB queries that
@@ -161,6 +162,8 @@ export async function GET(
         displayOrder: t.displayOrder,
         videos: t.videos.map((v) => {
           const p = progressMap.get(v.id);
+          const qCount = questionCountMap.get(v.id) ?? 0;
+          const assessment = assessmentMap.get(v.id);
           return {
             id: v.id,
             title: v.title,
@@ -170,11 +173,11 @@ export async function GET(
             thumbnail: v.thumbnail,
             displayOrder: v.displayOrder,
             duration: v.duration,
-            hasQuestions: (questionCountMap.get(v.id) ?? 0) > 0,
-            questionCount: questionCountMap.get(v.id) ?? 0,
-            assessmentPassed: (questionCountMap.get(v.id) ?? 0) > 0
-              ? passedAssessmentSet.has(v.id)
-              : null, // null = no questions (no assessment needed)
+            hasQuestions: qCount > 0,
+            questionCount: qCount,
+            assessmentPassed: qCount > 0 ? Boolean(assessment?.passed) : null,
+            assessmentAttempts: qCount > 0 ? (assessment?.attempts ?? 0) : 0,
+            assessmentScore: qCount > 0 && assessment ? assessment.score : null,
             progress: p
               ? {
                   lastPosition: p.lastPosition,

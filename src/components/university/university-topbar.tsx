@@ -73,7 +73,7 @@ export function UniversityTopbar({ onToggleSidebar }: { onToggleSidebar: () => v
   const uniName = user?.universityName || "University";
 
   return (
-    <header className="shadow-premium sticky top-0 z-30 flex h-16 items-center justify-between gap-2 sm:gap-4 border-b border-border bg-background px-3 sm:px-4 md:px-6 transition-shadow duration-300">
+    <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-2 sm:gap-4 border-b border-border bg-card/90 backdrop-blur px-3 sm:px-4 md:px-6 shadow-[0_1px_4px_rgba(56,76,75,0.05)] transition-shadow duration-300">
       <div className="flex items-center gap-3 min-w-0 flex-1">
         <Button
           variant="ghost"
@@ -97,15 +97,15 @@ export function UniversityTopbar({ onToggleSidebar }: { onToggleSidebar: () => v
       <div className="flex items-center gap-2 sm:gap-3 shrink-0">
         <NotificationBell />
         <LanguageSwitcher />
-        <div className="hidden items-center gap-1.5 rounded-full border border-primary/15 bg-soft-sage/60 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-primary shadow-sm transition-colors duration-200 sm:flex">
-          <Building2 className="h-3 w-3" />
+        <div className="hidden items-center gap-1.5 rounded-full border border-border bg-soft-sage px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-primary whitespace-nowrap sm:flex">
+          <Building2 className="h-3 w-3 text-accent" />
           <span className="max-w-[180px] truncate">{uniName}</span>
         </div>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button className="group flex items-center gap-2.5 rounded-lg p-1 pe-2 transition-all duration-200 hover:bg-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
-              <Avatar className="h-9 w-9 ring-2 ring-primary/15 transition-all duration-200 group-hover:ring-primary/40 shrink-0">
-                <AvatarFallback className="bg-primary text-xs font-semibold text-primary-foreground">
+              <Avatar className="h-9 w-9 ring-2 ring-[#D49C2F]/60 ring-offset-2 ring-offset-card transition-all duration-200 group-hover:ring-[#D49C2F] shrink-0">
+                <AvatarFallback className="bg-primary text-xs font-semibold text-[#E5B349]">
                   {initials}
                 </AvatarFallback>
               </Avatar>

@@ -4,12 +4,18 @@ import { requireUniversity, handleAuthError, errorResponse } from "@/lib/auth";
 
 /**
  * GET /api/university/overview
- * Returns dashboard stats scoped to the logged-in university.
+ * Returns dashboard stats & chart summary scoped to the logged-in university (or instructor's assigned courses).
  */
 export async function GET() {
   try {
     const user = await requireUniversity();
     const universityId = user.universityId!;
+    const restrictedCourseIds =
+      user.role === "INSTRUCTOR" ? user.assignedCourseIds ?? [] : null;
+
+    const courseWhere = restrictedCourseIds
+      ? { universityId, id: { in: restrictedCourseIds } }
+      : { universityId };
 
     // Pull all aggregate stats in parallel
     const [
@@ -17,30 +23,52 @@ export async function GET() {
       totalPublishedCourses,
       totalVideoLessons,
       pendingReviews,
+      passedReviews,
+      reviewedOnlyCount,
+      failedReviews,
       totalCertificatesIssued,
       totalAssignments,
       totalSubmittedAssignments,
       recentSubmissionsRaw,
       recentCoursesRaw,
+      courseMetricsRaw,
     ] = await Promise.all([
-      db.course.count({ where: { universityId } }),
-      db.course.count({ where: { universityId, isPublished: true } }),
+      db.course.count({ where: courseWhere }),
+      db.course.count({ where: { ...courseWhere, isPublished: true } }),
       db.videoLesson.count({
-        where: { course: { universityId }, isPublished: true },
+        where: { course: courseWhere, isPublished: true },
       }),
       db.assignmentSubmission.count({
         where: {
           status: "SUBMITTED",
-          assignment: { course: { universityId } },
+          assignment: { course: courseWhere },
         },
       }),
-      db.certificate.count({ where: { course: { universityId } } }),
-      db.assignment.count({ where: { course: { universityId } } }),
       db.assignmentSubmission.count({
-        where: { assignment: { course: { universityId } } },
+        where: {
+          status: "PASSED",
+          assignment: { course: courseWhere },
+        },
+      }),
+      db.assignmentSubmission.count({
+        where: {
+          status: "REVIEWED",
+          assignment: { course: courseWhere },
+        },
+      }),
+      db.assignmentSubmission.count({
+        where: {
+          status: "FAILED",
+          assignment: { course: courseWhere },
+        },
+      }),
+      db.certificate.count({ where: { course: courseWhere } }),
+      db.assignment.count({ where: { course: courseWhere } }),
+      db.assignmentSubmission.count({
+        where: { assignment: { course: courseWhere } },
       }),
       db.assignmentSubmission.findMany({
-        where: { assignment: { course: { universityId } } },
+        where: { assignment: { course: courseWhere } },
         orderBy: { submittedAt: "desc" },
         take: 6,
         include: {
@@ -55,7 +83,7 @@ export async function GET() {
         },
       }),
       db.course.findMany({
-        where: { universityId },
+        where: courseWhere,
         orderBy: { createdAt: "desc" },
         take: 5,
         select: {
@@ -65,24 +93,57 @@ export async function GET() {
           isPublished: true,
         },
       }),
+      db.course.findMany({
+        where: courseWhere,
+        orderBy: { createdAt: "desc" },
+        take: 8,
+        select: {
+          id: true,
+          title: true,
+          isPublished: true,
+          _count: {
+            select: {
+              videos: { where: { isPublished: true } },
+              assignments: true,
+              certificates: true,
+            },
+          },
+        },
+      }),
     ]);
 
     // Count distinct students who have any progress in this university's courses
     const distinctStudents = await db.videoProgress.groupBy({
       by: ["studentId"],
-      where: { video: { course: { universityId } } },
+      where: { video: { course: courseWhere } },
     });
     const totalStudents = distinctStudents.length;
+    const totalDraftCourses = Math.max(0, totalCourses - totalPublishedCourses);
 
     return NextResponse.json({
       totalCourses,
       totalPublishedCourses,
+      totalDraftCourses,
       totalVideoLessons,
       pendingReviews,
       totalCertificatesIssued,
       totalAssignments,
       totalSubmittedAssignments,
       totalStudents,
+      submissionBreakdown: {
+        pending: pendingReviews,
+        reviewed: reviewedOnlyCount,
+        passed: passedReviews,
+        failed: failedReviews,
+      },
+      courseMetrics: courseMetricsRaw.map((c) => ({
+        id: c.id,
+        title: c.title.length > 20 ? c.title.slice(0, 18) + "…" : c.title,
+        lessons: c._count.videos,
+        assignments: c._count.assignments,
+        certificates: c._count.certificates,
+        isPublished: c.isPublished,
+      })),
       recentSubmissions: recentSubmissionsRaw.map((s) => ({
         id: s.id,
         studentId: s.student.id,

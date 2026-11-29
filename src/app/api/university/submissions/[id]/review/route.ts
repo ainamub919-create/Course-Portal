@@ -77,7 +77,8 @@ export async function PATCH(
       try {
         const certResult = await issueCertificateIfNeeded(
           existing.studentId,
-          existing.assignment.courseId
+          existing.assignment.courseId,
+          { reviewerUserId: user.role === "INSTRUCTOR" ? user.id : undefined }
         );
         certificateIssued = certResult.issued;
         certificateId = certResult.certificateId;

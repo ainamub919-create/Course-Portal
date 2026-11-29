@@ -355,9 +355,16 @@ export function UniversityInstructors() {
                             </p>
                           )}
                           {inst.signatureUrl && (
-                            <p className="text-[11px] text-accent truncate flex items-center gap-1 mt-0.5">
-                              <PenTool className="h-3 w-3 shrink-0" /> Electronic signature on file
-                            </p>
+                            <div className="mt-1 flex items-center gap-2">
+                              <img
+                                src={inst.signatureUrl}
+                                alt={`${inst.name} signature`}
+                                className="h-6 max-w-[96px] rounded border border-border bg-white px-1 py-0.5 object-contain shrink-0"
+                              />
+                              <span className="text-[11px] text-accent truncate flex items-center gap-1">
+                                <PenTool className="h-3 w-3 shrink-0" /> Signature on file
+                              </span>
+                            </div>
                           )}
                         </div>
                       </div>

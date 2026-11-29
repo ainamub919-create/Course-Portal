@@ -45,6 +45,12 @@ import {
 } from "lucide-react";
 import { formatDateTime } from "@/types";
 import { useI18n } from "@/lib/i18n/store";
+import {
+  toDownloadUrl,
+  isBrowserPreviewableDoc,
+  isImageDoc,
+  getFileExtensionLabel,
+} from "@/lib/upload-url";
 
 // ─── YouTube IFrame Player API (loaded once, shared across mounts) ───
 declare global {
@@ -216,7 +222,21 @@ interface VideoItem {
   hasQuestions: boolean;
   questionCount: number;
   assessmentPassed: boolean | null; // null = no questions, true/false if has questions
+  assessmentAttempts?: number;
+  assessmentScore?: number | null;
   progress: VideoProgressInfo | null;
+}
+
+function isVideoFullyCompleted(v: VideoItem): boolean {
+  return Boolean(v.progress?.isCompleted) && (!v.hasQuestions || v.assessmentPassed === true);
+}
+
+function isVideoAssessmentFailed(v: VideoItem): boolean {
+  if (!v.hasQuestions || v.assessmentPassed !== false) return false;
+  if (typeof v.assessmentAttempts === "number") {
+    return v.assessmentAttempts > 0;
+  }
+  return Boolean(v.progress?.isCompleted);
 }
 
 // ─── Video Assessment types ───
@@ -543,7 +563,7 @@ function LearningCurriculumBody({
                 const lit =
                   topic &&
                   topic.videos.length > 0 &&
-                  topic.videos.every((v) => v.progress?.isCompleted);
+                  topic.videos.every((v) => isVideoFullyCompleted(v));
                 return (
                   <div
                     key={i}
@@ -572,8 +592,8 @@ function LearningCurriculumBody({
             ) : (
               <ul className="space-y-1">
                 {course.topics.map((topic, topicIdx) => {
-                  const completedInTopic = topic.videos.filter(
-                    (v) => v.progress?.isCompleted
+                  const completedInTopic = topic.videos.filter((v) =>
+                    isVideoFullyCompleted(v)
                   ).length;
                   const isActiveTopic = topic.id === activeTopic?.id;
                   const topicComplete =
@@ -584,7 +604,7 @@ function LearningCurriculumBody({
                   const isLocked =
                     !!prevTopic &&
                     prevTopic.videos.length > 0 &&
-                    !prevTopic.videos.every((v) => v.progress?.isCompleted) &&
+                    !prevTopic.videos.every((v) => isVideoFullyCompleted(v)) &&
                     !topicComplete;
                   const expanded = expandedTopics.has(topic.id);
 
@@ -656,7 +676,8 @@ function LearningCurriculumBody({
                         <ul className="ms-4 mt-0.5 space-y-0.5 border-s border-border/70 ps-3">
                           {topic.videos.map((video) => {
                             const isActive = video.id === activeVideoId;
-                            const completed = video.progress?.isCompleted;
+                            const completed = isVideoFullyCompleted(video);
+                            const failed = isVideoAssessmentFailed(video);
                             return (
                               <li key={video.id}>
                                 <button
@@ -671,26 +692,58 @@ function LearningCurriculumBody({
                                   <span className="shrink-0 flex h-4 w-4 items-center justify-center">
                                     {completed ? (
                                       <CheckCircle2 className="h-3.5 w-3.5 text-teal-600" />
+                                    ) : failed ? (
+                                      <XCircle className="h-3.5 w-3.5 text-destructive" />
                                     ) : isActive ? (
                                       <PlayCircle className="h-3.5 w-3.5 text-primary" />
                                     ) : (
                                       <PlayCircle className="h-3.5 w-3.5 text-muted-foreground/40 group-hover:text-foreground" />
                                     )}
                                   </span>
-                                  <span className="min-w-0 flex-1 truncate">{video.title}</span>
+                                  <span className="min-w-0 flex-1">
+                                    <span className="block truncate">{video.title}</span>
+                                    {!completed &&
+                                      video.progress &&
+                                      video.progress.duration > 0 &&
+                                      video.progress.lastPosition > 0 && (
+                                        <span className="mt-1 block h-1 w-full overflow-hidden rounded-full bg-muted">
+                                          <span
+                                            className="block h-full rounded-full bg-primary transition-[width] duration-150"
+                                            style={{
+                                              width: `${Math.min(
+                                                100,
+                                                Math.round(
+                                                  (video.progress.lastPosition /
+                                                    video.progress.duration) *
+                                                    100
+                                                )
+                                              )}%`,
+                                            }}
+                                          />
+                                        </span>
+                                      )}
+                                  </span>
                                   {video.hasQuestions && (
                                     <span
                                       className={cn(
                                         "inline-flex shrink-0 items-center gap-0.5 rounded px-1 py-0.5 text-[9px] font-semibold",
                                         video.assessmentPassed === true
                                           ? "bg-teal-50 text-teal-700"
-                                          : video.assessmentPassed === false
+                                          : failed
                                             ? "bg-destructive/10 text-destructive"
                                             : "bg-primary/10 text-primary"
                                       )}
                                     >
-                                      <HelpCircle className="h-2.5 w-2.5" />
-                                      {video.questionCount}
+                                      {failed ? (
+                                        <>
+                                          <XCircle className="h-2.5 w-2.5" /> Failed
+                                        </>
+                                      ) : (
+                                        <>
+                                          <HelpCircle className="h-2.5 w-2.5" />
+                                          {video.questionCount}
+                                        </>
+                                      )}
                                     </span>
                                   )}
                                 </button>
@@ -801,6 +854,7 @@ export function StudentLearning({ courseId, onBack }: { courseId: string; onBack
   const { t } = useI18n();
   const userId = useAppStore((s) => s.user?.id || null);
   const [curriculumOpen, setCurriculumOpen] = useState(false);
+  const [isPlayerExpanded, setIsPlayerExpanded] = useState(false);
   const { data, loading, error, refetch, setData } = useApiFetch<CourseResponse>(
     `/api/student/courses/${courseId}`
   );
@@ -842,8 +896,7 @@ export function StudentLearning({ courseId, onBack }: { courseId: string; onBack
     let recentUncompleted: VideoItem | null = null;
     let recentUncompletedMs = -1;
     for (const v of flatVideos) {
-      const isComp = v.progress?.isCompleted === true;
-      if (isComp) continue;
+      if (isVideoFullyCompleted(v)) continue;
       const ms = getUpdatedMs(v);
       const pos = getLastPos(v);
       if (ms > 0 || pos > 0) {
@@ -859,11 +912,11 @@ export function StudentLearning({ courseId, onBack }: { courseId: string; onBack
     const localLastId = readLocalLastVideo(userId, courseId);
     if (localLastId) {
       const match = flatVideos.find((v) => v.id === localLastId);
-      if (match && !match.progress?.isCompleted) return match.id;
+      if (match && !isVideoFullyCompleted(match)) return match.id;
     }
 
     // 3) First uncompleted video in the course
-    const firstUncompleted = flatVideos.find((v) => !v.progress?.isCompleted);
+    const firstUncompleted = flatVideos.find((v) => !isVideoFullyCompleted(v));
     if (firstUncompleted) return firstUncompleted.id;
 
     // 4) All videos completed — pick most recently watched or first
@@ -889,6 +942,7 @@ export function StudentLearning({ courseId, onBack }: { courseId: string; onBack
   if (courseId !== prevCourseId) {
     setPrevCourseId(courseId);
     setUserSelectedVideoId(null);
+    setIsPlayerExpanded(false);
   }
   // Latch the auto-picked starting video once data arrives so completing a
   // lesson never unexpectedly yanks the active player to another video.
@@ -922,51 +976,47 @@ export function StudentLearning({ courseId, onBack }: { courseId: string; onBack
       const statusChanged =
         Boolean(prevProg?.isCompleted) !== Boolean(updated.progress.isCompleted) ||
         updated.justCompleted ||
-        ((!prevProg || prevProg.lastPosition <= 0) && updated.progress.lastPosition > 0);
+        Math.abs((prevProg?.lastPosition ?? 0) - updated.progress.lastPosition) >= 1 ||
+        Math.abs((prevProg?.duration ?? 0) - updated.progress.duration) >= 1;
 
       // Avoid full course tree re-renders every 3s unless milestone/badge state changed.
       if (statusChanged) {
-        const newCourse = {
-          ...currentData.course,
-          topics: currentData.course.topics.map((t) => ({
-            ...t,
-            videos: t.videos.map((v) =>
-              v.id === updated.videoId ? { ...v, progress: updated.progress } : v
-            ),
-          })),
-          courseCompletion: (() => {
-            const videos = currentData.course.topics.flatMap((t) => t.videos);
-            const completed = videos.filter((v) =>
-              v.id === updated.videoId
-                ? updated.progress.isCompleted
-                : v.progress?.isCompleted
-            ).length;
-            const total = videos.length;
-            const percent = total > 0 ? Math.round((completed / total) * 100) : 100;
-            const totalTopics = currentData.course.topics.length;
-            const completedTopics = currentData.course.topics.filter(
-              (topic) =>
-                topic.videos.length > 0 &&
-                topic.videos.every((v) =>
-                  v.id === updated.videoId
-                    ? updated.progress.isCompleted
-                    : v.progress?.isCompleted
-                )
-            ).length;
-            return {
+        const updatedTopics = currentData.course.topics.map((t) => ({
+          ...t,
+          videos: t.videos.map((v) =>
+            v.id === updated.videoId ? { ...v, progress: updated.progress } : v
+          ),
+        }));
+        const videos = updatedTopics.flatMap((t) => t.videos);
+        const completed = videos.filter((v) => isVideoFullyCompleted(v)).length;
+        const total = videos.length;
+        const percent = total > 0 ? Math.round((completed / total) * 100) : 100;
+        const totalTopics = updatedTopics.length;
+        const completedTopics = updatedTopics.filter(
+          (topic) =>
+            topic.videos.length > 0 &&
+            topic.videos.every((v) => isVideoFullyCompleted(v))
+        ).length;
+        setData({
+          course: {
+            ...currentData.course,
+            topics: updatedTopics,
+            courseCompletion: {
               totalVideos: total,
               completedVideos: completed,
               completedTopics,
               totalTopics,
               percent,
               allCompleted: total === 0 || completed === total,
-            };
-          })(),
-        };
-        setData({ course: newCourse });
+            },
+          },
+        });
       }
 
-      if (updated.justCompleted) {
+      if (
+        updated.justCompleted &&
+        (!existingVideo?.hasQuestions || existingVideo.assessmentPassed === true)
+      ) {
         toast({
           title: t("learning.lessonCompletedToast"),
           description: t("learning.greatWorkSaved"),
@@ -976,6 +1026,56 @@ export function StudentLearning({ courseId, onBack }: { courseId: string; onBack
       }
     },
     [setData, refetch, t]
+  );
+
+  const handleAssessmentUpdate = useCallback(
+    (update: {
+      videoId: string;
+      passed: boolean;
+      attempts: number;
+      score: number;
+    }) => {
+      const currentData = dataRef.current;
+      if (!currentData) return;
+      const updatedTopics = currentData.course.topics.map((t) => ({
+        ...t,
+        videos: t.videos.map((v) =>
+          v.id === update.videoId
+            ? {
+                ...v,
+                assessmentPassed: update.passed,
+                assessmentAttempts: update.attempts,
+                assessmentScore: update.score,
+              }
+            : v
+        ),
+      }));
+      const videos = updatedTopics.flatMap((t) => t.videos);
+      const completed = videos.filter((v) => isVideoFullyCompleted(v)).length;
+      const total = videos.length;
+      const percent = total > 0 ? Math.round((completed / total) * 100) : 100;
+      const totalTopics = updatedTopics.length;
+      const completedTopics = updatedTopics.filter(
+        (topic) =>
+          topic.videos.length > 0 &&
+          topic.videos.every((v) => isVideoFullyCompleted(v))
+      ).length;
+      setData({
+        course: {
+          ...currentData.course,
+          topics: updatedTopics,
+          courseCompletion: {
+            totalVideos: total,
+            completedVideos: completed,
+            completedTopics,
+            totalTopics,
+            percent,
+            allCompleted: total === 0 || completed === total,
+          },
+        },
+      });
+    },
+    [setData]
   );
 
   if (loading && !data) {
@@ -1065,7 +1165,12 @@ export function StudentLearning({ courseId, onBack }: { courseId: string; onBack
   }
 
   return (
-    <div className="learn-shell min-h-screen bg-muted/30 animate-page-in pb-16 lg:pb-8 lg:pl-14 lg:pr-[300px]">
+    <div
+      className={cn(
+        "learn-shell min-h-screen bg-muted/30 pb-16 lg:pb-8 lg:pl-14 lg:pr-[300px]",
+        !isPlayerExpanded && "animate-page-in"
+      )}
+    >
       {/* ─── Narrow left icon-only sidebar ─── */}
       <LearningLeftSidebar />
 
@@ -1220,6 +1325,8 @@ export function StudentLearning({ courseId, onBack }: { courseId: string; onBack
             courseId={course.id}
             topicId={activeTopic?.id || null}
             onProgress={handleProgressUpdate}
+            onAssessmentUpdate={handleAssessmentUpdate}
+            onExpandedChange={setIsPlayerExpanded}
             refetchCourse={refetch}
           />
         ) : (
@@ -1291,9 +1398,17 @@ export function StudentLearning({ courseId, onBack }: { courseId: string; onBack
                     </p>
                   )}
                   <div className="flex items-center gap-3 pt-2 border-t border-border">
-                    {activeVideo.progress?.isCompleted ? (
+                    {isVideoAssessmentFailed(activeVideo) ? (
+                      <Badge className="bg-destructive/15 text-destructive border-transparent gap-1">
+                        <XCircle className="h-3 w-3" /> Failed
+                      </Badge>
+                    ) : isVideoFullyCompleted(activeVideo) ? (
                       <Badge className="bg-teal-50 text-teal-700 border-transparent gap-1">
                         <CheckCircle2 className="h-3 w-3" /> {t("common.completed")}
+                      </Badge>
+                    ) : activeVideo.progress?.isCompleted && activeVideo.hasQuestions ? (
+                      <Badge className="bg-warning/15 text-warning border-transparent gap-1">
+                        <ClipboardList className="h-3 w-3" /> Assessment Required
                       </Badge>
                     ) : activeVideo.progress?.lastPosition ? (
                       <Badge className="bg-warning/15 text-warning border-transparent gap-1">
@@ -1404,6 +1519,8 @@ function VideoPlayer({
   courseId,
   topicId,
   onProgress,
+  onAssessmentUpdate,
+  onExpandedChange,
   refetchCourse,
 }: {
   video: VideoItem;
@@ -1416,6 +1533,13 @@ function VideoPlayer({
     progress: VideoProgressInfo;
     justCompleted: boolean;
   }) => void;
+  onAssessmentUpdate?: (update: {
+    videoId: string;
+    passed: boolean;
+    attempts: number;
+    score: number;
+  }) => void;
+  onExpandedChange?: (expanded: boolean) => void;
   refetchCourse?: () => void;
 }) {
   // Resolve initial resume snapshot: compare server progress vs same-user localStorage
@@ -1465,10 +1589,11 @@ function VideoPlayer({
   const lastLocalSaveRef = useRef<number>(0);
   const resumeAppliedRef = useRef<boolean>(initialSnapshot.resumePos <= 0);
   const hasPlayedOrSeekedRef = useRef<boolean>(false);
-  const html5InitKeyRef = useRef<string | null>(null);
+  const html5InitVideoIdRef = useRef<string | null>(null);
   const isScrubbingRef = useRef<boolean>(false);
-  const seekLockUntilRef = useRef<number>(0);
-  const wasPlayingOnExpandRef = useRef<boolean>(false);
+  const pendingSeekRef = useRef<{ target: number; untilMs: number }>({ target: 0, untilMs: 0 });
+  const lastTickWallMsRef = useRef<number>(Date.now());
+  const completionPostTriggeredRef = useRef<boolean>(Boolean(video.progress?.isCompleted));
   const [expanded, setExpanded] = useState(false);
   const [playerStatus, setPlayerStatus] = useState<
     "idle" | "playing" | "paused" | "buffering" | "ended"
@@ -1505,19 +1630,64 @@ function VideoPlayer({
     questions: VideoQuestionData[];
     assessment: VideoAssessmentSummary | null;
   }>(questionsUrl);
+  const questionsDataRef = useRef(questionsData);
+  questionsDataRef.current = questionsData;
 
   // Currently-displayed question popup (null = no popup shown).
   const [activeQuestion, setActiveQuestion] = useState<VideoQuestionData | null>(null);
+  const activeQuestionRef = useRef<VideoQuestionData | null>(null);
   // Map of questionId → selected option index (answers given this session).
   const [answeredMap, setAnsweredMap] = useState<Map<string, number>>(new Map());
+  const answeredMapRef = useRef<Map<string, number>>(new Map());
   // Currently-selected option in the active popup (null = nothing selected yet).
   const [selectedAnswer, setSelectedAnswer] = useState<number | null>(null);
   // Result returned from POST /assessment — when set, the result overlay shows at video end.
   const [assessmentResult, setAssessmentResult] = useState<AssessmentResult | null>(null);
+  const assessmentResultRef = useRef<AssessmentResult | null>(null);
   // True while the assessment POST is in flight.
   const [submittingAssessment, setSubmittingAssessment] = useState(false);
   // Tracks whether the video has reached the end (`ended` event) in this session.
   const videoEndedRef = useRef<boolean>(false);
+
+  const setQuestionOverlay = useCallback((q: VideoQuestionData | null) => {
+    activeQuestionRef.current = q;
+    setActiveQuestion(q);
+  }, []);
+
+  const setAssessmentOverlay = useCallback((r: AssessmentResult | null) => {
+    assessmentResultRef.current = r;
+    setAssessmentResult(r);
+  }, []);
+
+  const replaceAnsweredMap = useCallback((next: Map<string, number>) => {
+    answeredMapRef.current = next;
+    setAnsweredMap(next);
+  }, []);
+
+  const pruneAnsweredFromTime = useCallback(
+    (fromTime: number): Map<string, number> => {
+      const questions = questionsDataRef.current?.questions;
+      const currentMap = answeredMapRef.current;
+      if (!questions || currentMap.size === 0) return currentMap;
+      const threshold = Math.max(0, fromTime - 0.25);
+      const pruned = new Map<string, number>();
+      let changed = false;
+      for (const q of questions) {
+        if (!currentMap.has(q.id)) continue;
+        if (q.timestamp >= threshold) {
+          changed = true;
+        } else {
+          pruned.set(q.id, currentMap.get(q.id)!);
+        }
+      }
+      if (changed) {
+        replaceAnsweredMap(pruned);
+        return pruned;
+      }
+      return currentMap;
+    },
+    [replaceAnsweredMap]
+  );
 
   // ─── Player abstraction + YouTube IFrame player ───
   const playerApiRef = useRef<PlayerApi | null>(null);
@@ -1675,38 +1845,48 @@ function VideoPlayer({
     };
   }, [video.id]);
 
-  // Lock background page scroll while expanded fullscreen view is open
+  // Lock background page scroll while expanded fullscreen view is open + Escape to exit
   useEffect(() => {
     if (!expanded || typeof document === "undefined") return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !activeQuestionRef.current && !assessmentResultRef.current) {
+        setExpanded(false);
+        onExpandedChange?.(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
     return () => {
       document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
     };
-  }, [expanded]);
+  }, [expanded, onExpandedChange]);
 
   // ─── Missed-question catch-up ───
-  // Fires when questions data arrives, when playback resumes (including after
-  // expanding/collapsing), or when a question is answered. If the playhead has
-  // moved past an unanswered question's timestamp, pause and surface it now.
+  // Fires when questions data arrives, when playback resumes, or when a question
+  // is answered. If the playhead is at or past an unanswered question's timestamp,
+  // pause and surface it immediately.
   useEffect(() => {
     if (!questionsActive || !questionsData) return;
     if (activeQuestion || assessmentResult || submittingAssessment) return;
     if (playerStatus !== "playing") return;
-    if (Date.now() < seekLockUntilRef.current) return;
+    if (Date.now() < pendingSeekRef.current.untilMs) return;
     const api = playerApiRef.current;
     if (!api) return;
     const cur = api.currentTime();
     const missed = questionsData.questions.find(
-      (q) => !answeredMap.has(q.id) && cur >= q.timestamp - 0.5
+      (q) => !answeredMapRef.current.has(q.id) && cur >= q.timestamp
     );
     if (missed && !api.paused()) {
+      setUiTime(cur);
+      lastTimeRef.current = cur;
+      livePosRef.current = cur;
+      setQuestionOverlay(missed);
+      setSelectedAnswer(null);
       try {
         api.pause();
-        lastTimeRef.current = api.currentTime();
       } catch {}
-      setActiveQuestion(missed);
-      setSelectedAnswer(null);
     }
   }, [
     questionsActive,
@@ -1716,10 +1896,11 @@ function VideoPlayer({
     submittingAssessment,
     answeredMap,
     playerStatus,
+    setQuestionOverlay,
   ]);
 
-  // For HTML5 video: apply resume position once metadata is ready (guarded per mount key
-  // so subsequent buffering/canplay events never re-seek or re-apply playback prefs).
+  // For HTML5 video: apply resume position once metadata is ready (guarded per video.id
+  // so subsequent buffering/canplay/expand events never re-seek or reset playback).
   const applyHtml5PlayerReady = () => {
     const el = videoRef.current;
     if (!el) return;
@@ -1729,31 +1910,27 @@ function VideoPlayer({
       setUiDuration((prev) => (Math.abs(prev - el.duration) > 0.5 ? el.duration : prev));
     }
 
-    const initKey = `${video.id}-${expanded ? "exp" : "cmp"}`;
-    if (html5InitKeyRef.current === initKey && playerApiRef.current) {
-      return;
+    if (html5InitVideoIdRef.current !== video.id || !playerApiRef.current) {
+      html5InitVideoIdRef.current = video.id;
+      playerApiRef.current = {
+        currentTime: () => el.currentTime,
+        duration: () => el.duration,
+        pause: () => { el.pause(); },
+        play: () => { void el.play().catch(() => {}); },
+        seekTo: (t) => { el.currentTime = t; },
+        paused: () => el.paused,
+        setMuted: (m) => { el.muted = m; },
+        setVolume: (v) => { el.volume = Math.max(0, Math.min(1, v / 100)); },
+        setPlaybackRate: (r) => { el.playbackRate = r; },
+      };
+      const prefs = audioPrefsRef.current;
+      el.muted = prefs.muted;
+      el.volume = Math.max(0, Math.min(1, prefs.volume / 100));
+      el.playbackRate = prefs.rate;
     }
-    html5InitKeyRef.current = initKey;
-
-    // Wire up the shared player abstraction for HTML5 video.
-    playerApiRef.current = {
-      currentTime: () => el.currentTime,
-      duration: () => el.duration,
-      pause: () => { el.pause(); },
-      play: () => { void el.play().catch(() => {}); },
-      seekTo: (t) => { el.currentTime = t; },
-      paused: () => el.paused,
-      setMuted: (m) => { el.muted = m; },
-      setVolume: (v) => { el.volume = Math.max(0, Math.min(1, v / 100)); },
-      setPlaybackRate: (r) => { el.playbackRate = r; },
-    };
-    const prefs = audioPrefsRef.current;
-    el.muted = prefs.muted;
-    el.volume = Math.max(0, Math.min(1, prefs.volume / 100));
-    el.playbackRate = prefs.rate;
 
     const targetRaw = resumeTargetRef.current;
-    if (!resumeAppliedRef.current && targetRaw > 0) {
+    if (!resumeAppliedRef.current && targetRaw > 0 && el.readyState >= 1) {
       const dur =
         Number.isFinite(el.duration) && el.duration > 0
           ? el.duration
@@ -1771,52 +1948,16 @@ function VideoPlayer({
     } else if (targetRaw <= 0) {
       resumeAppliedRef.current = true;
     }
-    if (wasPlayingOnExpandRef.current) {
-      wasPlayingOnExpandRef.current = false;
-      void el.play().catch(() => {});
-    }
   };
 
-  // Core: timeupdate handler — accumulate real watch time.
+  // Core: timeupdate handler — accumulate real watch time, update progress bar smoothly,
+  // and trigger timestamp questions every time the playhead reaches them.
   const handleTimeUpdate = () => {
     const api = playerApiRef.current;
     if (!api) return;
     const cur = api.currentTime();
     const last = lastTimeRef.current;
-
-    // ─── Question trigger check ───
-    // Pause and surface a popup the moment the playhead crosses an unanswered
-    // question's timestamp going forward. We require BOTH:
-    //   - cur >= q.timestamp    (we're at or past it)
-    //   - last < q.timestamp    (we were before it on the previous tick — i.e.
-    //                            this is a forward crossing, not a re-tick while
-    //                            paused, and not a backward seek landing past it)
-    if (
-      questionsActive &&
-      !activeQuestion &&
-      !assessmentResult &&
-      !submittingAssessment &&
-      questionsData
-    ) {
-      for (const q of questionsData.questions) {
-        if (answeredMap.has(q.id)) continue;
-        const crossed =
-          cur >= q.timestamp &&
-          (last < q.timestamp ||
-            (q.timestamp === 0 && last === 0 && cur > 0) ||
-            (cur - last <= 2 && Math.abs(cur - q.timestamp) <= 1.5));
-        if (crossed) {
-          try {
-            api.pause();
-            lastTimeRef.current = cur;
-            livePosRef.current = cur;
-          } catch {}
-          setActiveQuestion(q);
-          setSelectedAnswer(null);
-          return; // do NOT accumulate watch time for this tick
-        }
-      }
-    }
+    const now = Date.now();
 
     const apiDur = api.duration();
     if (Number.isFinite(apiDur) && apiDur > 0) {
@@ -1824,18 +1965,69 @@ function VideoPlayer({
       setUiDuration((prev) => (Math.abs(prev - apiDur) > 0.5 ? apiDur : prev));
     }
 
-    if (!isScrubbingRef.current && Date.now() >= seekLockUntilRef.current) {
+    // Detect any native backward movement (e.g. seek/loop) and clear answered state
+    // for questions at or after `cur` so they trigger again when reached.
+    if (cur < last - 0.25) {
+      pruneAnsweredFromTime(cur);
+      if (assessmentResultRef.current) {
+        setAssessmentOverlay(null);
+      }
+    }
+
+    // Update visible timeline progress bar immediately unless scrubbing or awaiting seek settle.
+    const seekPending =
+      now < pendingSeekRef.current.untilMs &&
+      Math.abs(cur - pendingSeekRef.current.target) > 1.5;
+    if (!seekPending) {
+      pendingSeekRef.current.untilMs = 0;
+    }
+    if (!isScrubbingRef.current && !seekPending) {
       setUiTime(cur);
     }
 
-    // Watch time tracking — only counts normal forward playback deltas.
+    // Watch time tracking — counts normal forward playback at any selected speed (0.75x–2x).
+    const wallSec = Math.max(0.05, (now - lastTickWallMsRef.current) / 1000);
+    lastTickWallMsRef.current = now;
     const delta = cur - last;
-    // Only count normal playback deltas (0 to 1.5s). This rejects both seeks
-    // (large positive deltas) and rewinds (negative deltas).
-    if (delta > 0 && delta <= 1.5) {
+    const maxNormalDelta = Math.max(2.5, wallSec * playbackRate + 1.5);
+    if (delta > 0 && delta <= maxNormalDelta) {
       watchTimeRef.current += delta;
     }
-    // Update lastTime & livePos to current — even on seek, so next delta is small.
+
+    // ─── Question trigger check ───
+    // Pause and surface a popup whenever the playhead reaches an unanswered
+    // question's timestamp (including replays or after seeking backward).
+    const qList = questionsDataRef.current?.questions;
+    if (
+      questionsActive &&
+      !activeQuestionRef.current &&
+      !assessmentResultRef.current &&
+      !submittingAssessment &&
+      qList &&
+      qList.length > 0
+    ) {
+      for (const q of qList) {
+        if (answeredMapRef.current.has(q.id)) continue;
+        const crossed =
+          cur >= q.timestamp &&
+          (last < q.timestamp ||
+            (q.timestamp === 0 && last <= 0.1 && cur > 0) ||
+            Math.abs(cur - q.timestamp) <= 1.5 ||
+            delta > maxNormalDelta);
+        if (crossed) {
+          setUiTime(cur);
+          lastTimeRef.current = cur;
+          livePosRef.current = cur;
+          setQuestionOverlay(q);
+          setSelectedAnswer(null);
+          try {
+            api.pause();
+          } catch {}
+          return;
+        }
+      }
+    }
+
     lastTimeRef.current = cur;
     if (resumeAppliedRef.current || cur > 0) {
       livePosRef.current = cur;
@@ -1847,13 +2039,19 @@ function VideoPlayer({
       videoEndedRef.current = false;
     }
 
-    // Forward-seek past an unanswered question (YouTube doesn't fire seeked).
-    if (delta > 1.5 && questionsActive && !activeQuestion && !assessmentResult && !submittingAssessment && questionsData) {
-      const skipped = questionsData.questions.find((q) => !answeredMap.has(q.id) && cur > q.timestamp + 0.5);
-      if (skipped) { try { api.pause(); } catch {} setActiveQuestion(skipped); setSelectedAnswer(null); return; }
+    // Immediate completion check once student reaches the final 2s with >= 85% watch time.
+    if (
+      durationRef.current > 0 &&
+      cur >= durationRef.current - 2 &&
+      watchTimeRef.current >= durationRef.current * 0.85 &&
+      !localCompleted &&
+      !completionPostTriggeredRef.current
+    ) {
+      completionPostTriggeredRef.current = true;
+      lastPostRef.current = now;
+      void postProgress(true, true);
     }
 
-    const now = Date.now();
     // Save locally every 1s for instant reload safety
     if (now - lastLocalSaveRef.current > 1000) {
       lastLocalSaveRef.current = now;
@@ -1876,6 +2074,7 @@ function VideoPlayer({
       typeof targetOverride === "number" ? Math.max(0, targetOverride) : api!.currentTime();
     lastTimeRef.current = newTime;
     livePosRef.current = newTime;
+    lastTickWallMsRef.current = Date.now();
     resumeAppliedRef.current = true;
     hasPlayedOrSeekedRef.current = true;
     setUiTime(newTime);
@@ -1883,26 +2082,13 @@ function VideoPlayer({
       videoEndedRef.current = false;
     }
 
-    // If the user seeks backward before an answered question's timestamp, clear
-    // its answered state so that question pops up again when rewatching that section.
-    let nextAnsweredMap = answeredMap;
-    if (newTime < prevTime - 0.5 && questionsData && answeredMap.size > 0) {
-      const pruned = new Map<string, number>();
-      let changed = false;
-      for (const q of questionsData.questions) {
-        if (!answeredMap.has(q.id)) continue;
-        if (q.timestamp > newTime + 0.5) {
-          changed = true;
-        } else {
-          pruned.set(q.id, answeredMap.get(q.id)!);
-        }
-      }
-      if (changed) {
-        nextAnsweredMap = pruned;
-        setAnsweredMap(pruned);
-      }
-      if (assessmentResult) {
-        setAssessmentResult(null);
+    // If the user seeks backward (even slightly) or jumps back to the start,
+    // clear answered state for questions at or after `newTime` so they pop up again.
+    let nextAnsweredMap = answeredMapRef.current;
+    if (newTime < prevTime - 0.05 || (newTime <= 0.25 && prevTime > 0.25)) {
+      nextAnsweredMap = pruneAnsweredFromTime(newTime);
+      if (assessmentResultRef.current) {
+        setAssessmentOverlay(null);
       }
     }
 
@@ -1910,23 +2096,27 @@ function VideoPlayer({
     lastPostRef.current = Date.now();
     void postProgress(false, true);
 
+    const qList = questionsDataRef.current?.questions;
     if (
       questionsActive &&
-      !activeQuestion &&
-      !assessmentResult &&
+      !activeQuestionRef.current &&
+      !assessmentResultRef.current &&
       !submittingAssessment &&
-      questionsData
+      qList
     ) {
-      // Find the earliest unanswered question we've now skipped past.
-      const skipped = questionsData.questions.find(
-        (q) => !nextAnsweredMap.has(q.id) && newTime > q.timestamp + 0.5
+      // Surface an unanswered question if we landed right on it or skipped past it.
+      const skipped = qList.find(
+        (q) =>
+          !nextAnsweredMap.has(q.id) &&
+          (newTime > q.timestamp + 0.5 ||
+            (newTime >= q.timestamp && prevTime < q.timestamp))
       );
       if (skipped) {
+        setQuestionOverlay(skipped);
+        setSelectedAnswer(null);
         try {
           api?.pause();
         } catch {}
-        setActiveQuestion(skipped);
-        setSelectedAnswer(null);
       }
     }
   };
@@ -1957,36 +2147,42 @@ function VideoPlayer({
       const dur = api.duration();
       if (Number.isFinite(dur) && dur > 0) {
         durationRef.current = dur;
+        setUiDuration(dur);
       }
       const endPos = dur > 0 ? dur : api.currentTime();
       const tailDelta = endPos - lastTimeRef.current;
-      if (tailDelta > 0 && tailDelta <= 2) {
+      const maxTail = Math.max(3, playbackRate * 2.5);
+      if (tailDelta > 0 && tailDelta <= maxTail) {
         watchTimeRef.current += tailDelta;
         lastTimeRef.current = endPos;
       }
       livePosRef.current = endPos;
+      setUiTime(endPos);
     }
     persistLocalSnapshot(livePosRef.current);
 
+    completionPostTriggeredRef.current = true;
     const completionRecorded = await postProgress(true, true);
     if (!completionRecorded) {
       videoEndedRef.current = false;
+      completionPostTriggeredRef.current = false;
       return;
     }
 
+    const qList = questionsDataRef.current?.questions;
     if (
       questionsActive &&
-      questionsData &&
-      questionsData.questions.length > 0 &&
-      !assessmentResult
+      qList &&
+      qList.length > 0 &&
+      !assessmentResultRef.current
     ) {
-      const unanswered = questionsData.questions.find((q) => !answeredMap.has(q.id));
+      const unanswered = qList.find((q) => !answeredMapRef.current.has(q.id));
       if (unanswered) {
-        setActiveQuestion(unanswered);
+        setQuestionOverlay(unanswered);
         setSelectedAnswer(null);
         return;
       }
-      await submitAssessment(answeredMap);
+      await submitAssessment(answeredMapRef.current);
     }
 
     refetchCourse?.();
@@ -2074,6 +2270,9 @@ function VideoPlayer({
      Video Assessment — submit, retake, dismiss handlers
      ────────────────────────────────────────────────────────────── */
 
+  const onAssessmentUpdateRef = useRef(onAssessmentUpdate);
+  onAssessmentUpdateRef.current = onAssessmentUpdate;
+
   // Submit the collected answers to the server once completion is recorded.
   // The server evaluates correctness and returns score + Pass/Fail status.
   const submitAssessment = useCallback(
@@ -2093,7 +2292,13 @@ function VideoPlayer({
           `/api/student/videos/${video.id}/assessment`,
           { answers }
         );
-        setAssessmentResult(res.assessment);
+        setAssessmentOverlay(res.assessment);
+        onAssessmentUpdateRef.current?.({
+          videoId: video.id,
+          passed: res.assessment.passed,
+          attempts: res.assessment.attempts,
+          score: res.assessment.score,
+        });
         if (res.certificateIssued && res.certificateId) {
           toast({
             title: "🎉 Certificate Issued!",
@@ -2109,28 +2314,30 @@ function VideoPlayer({
         setSubmittingAssessment(false);
       }
     },
-    [questionsData, submittingAssessment, video.id, refetchQuestions, refetchCourse]
+    [questionsData, submittingAssessment, video.id, refetchQuestions, refetchCourse, setAssessmentOverlay]
   );
 
   // Submit the selected answer for the active question immediately (no extra
   // confirmation step). During the video, playback resumes right away — the
   // Pass/Fail result is deferred until completion is recorded at the end.
   const handleSubmitAnswer = useCallback(async () => {
-    if (!activeQuestion || selectedAnswer === null) return;
-    const qid = activeQuestion.id;
-    const newMap = new Map(answeredMap);
+    const currentQ = activeQuestionRef.current || activeQuestion;
+    if (!currentQ || selectedAnswer === null) return;
+    const qid = currentQ.id;
+    const newMap = new Map(answeredMapRef.current);
     newMap.set(qid, selectedAnswer);
-    setAnsweredMap(newMap);
-    setActiveQuestion(null);
+    replaceAnsweredMap(newMap);
+    setQuestionOverlay(null);
     setSelectedAnswer(null);
 
     const api = playerApiRef.current;
 
     if (videoEndedRef.current) {
-      if (questionsData) {
-        const nextRemaining = questionsData.questions.find((q) => !newMap.has(q.id));
+      const qList = questionsDataRef.current?.questions;
+      if (qList) {
+        const nextRemaining = qList.find((q) => !newMap.has(q.id));
         if (nextRemaining) {
-          setActiveQuestion(nextRemaining);
+          setQuestionOverlay(nextRemaining);
           return;
         }
         const completionRecorded = localCompleted || (await postProgress(true, true));
@@ -2145,69 +2352,100 @@ function VideoPlayer({
     // Resume playback directly within the user click gesture unless another
     // earlier question was already passed (e.g. after seeking forward).
     const cur = api?.currentTime() || 0;
-    if (questionsData) {
-      const nextQ = questionsData.questions.find(
-        (q) => !newMap.has(q.id) && cur >= q.timestamp - 0.5
+    const qList = questionsDataRef.current?.questions;
+    if (qList) {
+      const nextQ = qList.find(
+        (q) => !newMap.has(q.id) && cur >= q.timestamp - 0.25
       );
       if (nextQ) {
-        setActiveQuestion(nextQ);
+        setQuestionOverlay(nextQ);
         return;
       }
     }
 
+    lastTickWallMsRef.current = Date.now();
     try {
       if (api && api.paused()) {
         api.play();
       }
     } catch {}
-  }, [activeQuestion, selectedAnswer, answeredMap, questionsData, localCompleted, submitAssessment, postProgress, refetchCourse]);
+  }, [
+    activeQuestion,
+    selectedAnswer,
+    localCompleted,
+    submitAssessment,
+    postProgress,
+    refetchCourse,
+    replaceAnsweredMap,
+    setQuestionOverlay,
+  ]);
 
   // Reset all in-session assessment state and let the student try again.
   // Seeks back to the beginning (or ~1s before the first question) and plays.
   const handleRetake = useCallback(() => {
-    setAssessmentResult(null);
-    setActiveQuestion(null);
+    setAssessmentOverlay(null);
+    setQuestionOverlay(null);
     setSelectedAnswer(null);
-    setAnsweredMap(new Map());
+    replaceAnsweredMap(new Map());
     setSubmittingAssessment(false);
     videoEndedRef.current = false;
+    lastTickWallMsRef.current = Date.now();
     const api = playerApiRef.current;
-    if (api && questionsData && questionsData.questions.length > 0) {
-      const firstTs = questionsData.questions[0].timestamp;
+    const qList = questionsDataRef.current?.questions;
+    if (api && qList && qList.length > 0) {
+      const firstTs = qList[0].timestamp;
       const target = Math.max(0, firstTs - 1);
       try {
+        pendingSeekRef.current = { target, untilMs: Date.now() + 300 };
         api.seekTo(target);
         lastTimeRef.current = target;
         livePosRef.current = target;
+        setUiTime(target);
         api.play();
       } catch {}
     }
-  }, [questionsData]);
+  }, [replaceAnsweredMap, setAssessmentOverlay, setQuestionOverlay]);
 
-  // Dismiss the result overlay after a passing attempt.
-  // If the video already finished, don't restart playback from 0:00.
+  // Dismiss the result overlay after viewing results.
+  // If the video already finished, reset session answers so replaying/rewinding triggers every question again.
   const handleDismissResult = useCallback(() => {
-    setAssessmentResult(null);
-    if (videoEndedRef.current) return;
+    setAssessmentOverlay(null);
+    if (videoEndedRef.current) {
+      replaceAnsweredMap(new Map());
+      return;
+    }
+    lastTickWallMsRef.current = Date.now();
     try {
       const api = playerApiRef.current;
       if (api && api.paused()) {
         api.play();
       }
     } catch {}
-  }, []);
+  }, [replaceAnsweredMap, setAssessmentOverlay]);
 
   /* YouTube handling — full IFrame Player API integration */
   const ytVideoId = useMemo(() => toYouTubeVideoId(video.videoUrl), [video.videoUrl]);
   const isYouTube = video.source === "YOUTUBE" && ytVideoId !== null;
 
-  // Keep latest handlers in refs so the YouTube polling always calls current closures.
+  // Keep latest handlers in refs so polling always calls current closures.
   const handleTimeUpdateRef = useRef<() => void>(() => {});
   const handleEndedRef = useRef<() => void>(() => {});
   const handlePauseRef = useRef<() => void>(() => {});
   handleTimeUpdateRef.current = handleTimeUpdate;
   handleEndedRef.current = handleEnded;
   handlePauseRef.current = handlePause;
+
+  // Smooth 200ms polling for HTML5 <video> while playing (matches YouTube polling)
+  // so progress bars update smoothly in both compact and expanded modes and timestamp
+  // questions trigger immediately.
+  useEffect(() => {
+    if (isYouTube || playerStatus !== "playing") return;
+    lastTickWallMsRef.current = Date.now();
+    const id = setInterval(() => {
+      handleTimeUpdateRef.current();
+    }, 200);
+    return () => clearInterval(id);
+  }, [isYouTube, playerStatus]);
 
   // Create a YouTube IFrame Player inside an imperatively managed child node.
   // YT.Player replaces the target node it is given with an <iframe>; passing a
@@ -2282,10 +2520,6 @@ function VideoPlayer({
               if (resumeTargetRef.current <= 0) {
                 resumeAppliedRef.current = true;
               }
-              if (wasPlayingOnExpandRef.current) {
-                wasPlayingOnExpandRef.current = false;
-                try { p.playVideo(); } catch {}
-              }
             },
             onStateChange: (e: any) => {
               if (cancelled) return;
@@ -2294,6 +2528,7 @@ function VideoPlayer({
               if (state === 1) { // PLAYING
                 setPlayerStatus("playing");
                 videoEndedRef.current = false;
+                lastTickWallMsRef.current = Date.now();
                 try {
                   const d = p.getDuration();
                   if (Number.isFinite(d) && d > 0) {
@@ -2311,7 +2546,7 @@ function VideoPlayer({
                     try { return p.getCurrentTime() || 0; } catch { return 0; }
                   })();
                   if (Math.abs(cur - target) > 3) {
-                    seekLockUntilRef.current = Date.now() + 800;
+                    pendingSeekRef.current = { target, untilMs: Date.now() + 400 };
                     try { p.seekTo(target, true); } catch {}
                     lastTimeRef.current = target;
                     livePosRef.current = target;
@@ -2319,6 +2554,7 @@ function VideoPlayer({
                   } else {
                     lastTimeRef.current = cur;
                     livePosRef.current = cur;
+                    setUiTime(cur);
                   }
                   resumeAppliedRef.current = true;
                   hasPlayedOrSeekedRef.current = true;
@@ -2326,7 +2562,7 @@ function VideoPlayer({
                   hasPlayedOrSeekedRef.current = true;
                 }
                 if (ytPollRef.current) clearInterval(ytPollRef.current);
-                ytPollRef.current = setInterval(() => { handleTimeUpdateRef.current(); }, 250);
+                ytPollRef.current = setInterval(() => { handleTimeUpdateRef.current(); }, 200);
               } else if (state === 2) { // PAUSED
                 setPlayerStatus("paused");
                 if (ytPollRef.current) { clearInterval(ytPollRef.current); ytPollRef.current = null; }
@@ -2357,7 +2593,7 @@ function VideoPlayer({
       ytPlayerRef.current = null;
       if (isYouTube) playerApiRef.current = null;
     };
-  }, [isYouTube, ytVideoId, video.id, expanded]);
+  }, [isYouTube, ytVideoId, video.id]);
 
   // Pre-compute the assessment status badge + overlay JSX so both the compact
   // and expanded views can render the same overlays without duplication.
@@ -2371,6 +2607,11 @@ function VideoPlayer({
       : questionsData?.assessment ?? null;
 
   const hasQuestions = Boolean(questionsData && questionsData.questions.length > 0);
+  const hasFailedAssessment =
+    hasQuestions &&
+    Boolean(currentAssessment && currentAssessment.attempts > 0 && !currentAssessment.passed);
+  const lessonCompleted =
+    localCompleted && (!hasQuestions || currentAssessment?.passed === true);
 
   const assessmentStatusBadge = hasQuestions ? (
     currentAssessment?.passed === true ? (
@@ -2378,8 +2619,8 @@ function VideoPlayer({
         <CheckCircle2 className="h-3 w-3" /> Assessment Passed ✓
       </Badge>
     ) : currentAssessment && currentAssessment.attempts > 0 ? (
-      <Badge className="bg-destructive/10 text-destructive border-transparent">
-        <AlertTriangle className="h-3 w-3" /> Assessment Failed — Retake Needed
+      <Badge className="bg-destructive/15 text-destructive border-transparent">
+        <XCircle className="h-3 w-3" /> Assessment Failed ({currentAssessment.score}%) — Retake Needed
       </Badge>
     ) : (
       <Badge className="bg-warning/15 text-warning border-transparent">
@@ -2403,7 +2644,6 @@ function VideoPlayer({
       {assessmentResult && (
         <AssessmentResultOverlay
           result={assessmentResult}
-          alreadyPassedBefore={Boolean(questionsData?.assessment?.passed)}
           onRetake={handleRetake}
           onDismiss={handleDismissResult}
           submitting={submittingAssessment}
@@ -2417,22 +2657,24 @@ function VideoPlayer({
     if (!api) return;
     if (playerStatus === "playing") {
       api.pause();
-    } else if (playerStatus === "ended") {
-      seekLockUntilRef.current = Date.now() + 400;
+    } else if (playerStatus === "ended" || videoEndedRef.current) {
+      pendingSeekRef.current = { target: 0, untilMs: Date.now() + 300 };
       api.seekTo(0);
       lastTimeRef.current = 0;
       livePosRef.current = 0;
+      lastTickWallMsRef.current = Date.now();
       hasPlayedOrSeekedRef.current = true;
       resumeAppliedRef.current = true;
       setUiTime(0);
       videoEndedRef.current = false;
       // Reset in-session answers on replay so every question pops up again
-      setAnsweredMap(new Map());
-      setActiveQuestion(null);
+      replaceAnsweredMap(new Map());
+      setQuestionOverlay(null);
       setSelectedAnswer(null);
-      setAssessmentResult(null);
+      setAssessmentOverlay(null);
       api.play();
     } else {
+      lastTickWallMsRef.current = Date.now();
       api.play();
     }
   };
@@ -2440,7 +2682,7 @@ function VideoPlayer({
   const handleSeekTo = (target: number) => {
     const maxDur = uiDuration > 0 ? uiDuration : Math.max(target, durationRef.current || 0);
     const clamped = Math.max(0, maxDur > 0 ? Math.min(target, maxDur) : target);
-    seekLockUntilRef.current = Date.now() + 500;
+    pendingSeekRef.current = { target: clamped, untilMs: Date.now() + 300 };
     hasPlayedOrSeekedRef.current = true;
     resumeAppliedRef.current = true;
     playerApiRef.current?.seekTo(clamped);
@@ -2480,13 +2722,8 @@ function VideoPlayer({
   };
 
   const handleToggleExpanded = (nextExpanded: boolean) => {
-    const cur = getEffectivePosition();
-    wasPlayingOnExpandRef.current = playerStatus === "playing";
-    livePosRef.current = cur;
-    resumeTargetRef.current = cur;
-    resumeAppliedRef.current = cur <= 0;
-    html5InitKeyRef.current = null;
     setExpanded(nextExpanded);
+    onExpandedChange?.(nextExpanded);
   };
 
   const sliderMax = uiDuration > 0 ? uiDuration : Math.max(uiTime, 100);
@@ -2542,7 +2779,11 @@ function VideoPlayer({
             </p>
             <p className="text-xs text-white/75 tabular-nums">
               {playerStatus === "ended"
-                ? "Lesson completed · Click to replay"
+                ? hasFailedAssessment
+                  ? "Assessment failed · Click to replay & retake"
+                  : lessonCompleted
+                    ? "Lesson completed · Click to replay"
+                    : "Video finished · Click to replay"
                 : uiTime >= 2
                   ? `${playerStatus === "paused" ? "Paused" : "Resume"} at ${formatVideoDuration(uiTime)}${uiDuration > 0 ? ` / ${formatVideoDuration(uiDuration)}` : ""}`
                   : "Click to play lesson"}
@@ -2555,6 +2796,16 @@ function VideoPlayer({
       {showBufferingSpinner && !activeQuestion && !assessmentResult && (
         <div className="pointer-events-none absolute inset-0 z-[12] flex items-center justify-center bg-black/25">
           <div className="h-10 w-10 animate-spin rounded-full border-2 border-white/25 border-t-white" />
+        </div>
+      )}
+
+      {/* Always-visible slim bottom progress bar during playback (fades out on hover when full bar shows) */}
+      {!activeQuestion && !assessmentResult && playerStatus === "playing" && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[18] h-1 bg-white/15 transition-opacity duration-200 group-hover/player:opacity-0">
+          <div
+            className="h-full bg-primary transition-[width] duration-100"
+            style={{ width: `${progressPct}%` }}
+          />
         </div>
       )}
 
@@ -2573,11 +2824,22 @@ function VideoPlayer({
         >
           {/* Progress / Seek Slider */}
           <div className="relative flex h-4 w-full items-center group/seek">
-            <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/25 transition-all group-hover/seek:h-2">
+            <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-white/25 transition-all group-hover/seek:h-2">
               <div
                 className="h-full rounded-full bg-primary transition-[width] duration-75"
                 style={{ width: `${progressPct}%` }}
               />
+              {uiDuration > 0 &&
+                questionsData?.questions.map((q) => {
+                  const pct = Math.min(100, Math.max(0, (q.timestamp / uiDuration) * 100));
+                  return (
+                    <span
+                      key={q.id}
+                      className="pointer-events-none absolute top-0 bottom-0 w-1 -translate-x-1/2 rounded-full bg-[#E5B349]"
+                      style={{ left: `${pct}%` }}
+                    />
+                  );
+                })}
             </div>
             <input
               type="range"
@@ -2585,17 +2847,19 @@ function VideoPlayer({
               max={sliderMax}
               step={0.1}
               value={Math.min(uiTime, sliderMax)}
-              onMouseDown={() => { isScrubbingRef.current = true; }}
-              onTouchStart={() => { isScrubbingRef.current = true; }}
+              onPointerDown={() => {
+                isScrubbingRef.current = true;
+                const clear = () => {
+                  isScrubbingRef.current = false;
+                };
+                window.addEventListener("pointerup", clear, { once: true });
+                window.addEventListener("pointercancel", clear, { once: true });
+              }}
               onChange={(e) => {
                 const v = Number(e.target.value);
                 setUiTime(v);
               }}
-              onMouseUp={(e) => {
-                isScrubbingRef.current = false;
-                handleSeekTo(Number((e.target as HTMLInputElement).value));
-              }}
-              onTouchEnd={(e) => {
+              onPointerUp={(e) => {
                 isScrubbingRef.current = false;
                 handleSeekTo(Number((e.target as HTMLInputElement).value));
               }}
@@ -2705,125 +2969,129 @@ function VideoPlayer({
     </>
   );
 
-  const expandedPlayerLayer =
-    expanded ? (
-      <div className="fixed inset-0 z-[120] bg-black flex flex-col">
-        {/* Top bar with title + close */}
-        <div className="shrink-0 flex items-center justify-between px-4 py-3 bg-gradient-to-b from-black/80 to-transparent backdrop-blur">
-          <div className="min-w-0 flex-1">
-            {topicTitle && (
-              <p className="text-[11px] font-medium uppercase tracking-wider text-white/60 mb-0.5 truncate">
-                {topicTitle}
-              </p>
-            )}
-            <p className="text-sm font-semibold text-white truncate">{video.title}</p>
+  // Single persistent video stage — keeps the exact same <video> / <YT.Player>
+  // instance alive across compact and expanded fullscreen modes so playback,
+  // tracking, and progress bar updates never stall or reset.
+  return (
+    <>
+      {/* Question & assessment overlays — always portaled to document.body above both compact & expanded players */}
+      {videoOverlays}
+
+      {/* ─── Single persistent video stage (compact sticky card OR fullscreen fixed overlay) ─── */}
+      <div
+        className={cn(
+          expanded
+            ? "fixed inset-0 z-[120] bg-black flex flex-col"
+            : "sticky top-2 sm:top-3 z-20 overflow-hidden rounded-2xl border border-border bg-card p-2 sm:p-3 shadow-lg ring-1 ring-black/[0.04]"
+        )}
+      >
+        {/* Top bar shown only in expanded fullscreen mode (includes live progress bar) */}
+        {expanded && (
+          <div className="shrink-0 flex items-center justify-between gap-3 px-4 py-3 bg-gradient-to-b from-black/90 to-black/40 backdrop-blur border-b border-white/10">
+            <div className="min-w-0 flex-1">
+              {topicTitle && (
+                <p className="text-[11px] font-medium uppercase tracking-wider text-white/60 mb-0.5 truncate">
+                  {topicTitle}
+                </p>
+              )}
+              <p className="text-sm font-semibold text-white truncate">{video.title}</p>
+            </div>
+            <div className="hidden sm:flex items-center gap-2.5 min-w-[180px] max-w-[240px]">
+              <div className="flex-1 h-1.5 overflow-hidden rounded-full bg-white/20">
+                <div
+                  className="h-full rounded-full bg-primary transition-[width] duration-100"
+                  style={{ width: `${progressPct}%` }}
+                />
+              </div>
+              <span className="text-[11px] font-semibold text-white/85 tabular-nums shrink-0">
+                {Math.round(progressPct)}%
+              </span>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              {lessonCompleted ? (
+                <Badge className="bg-success/20 text-success border-transparent">
+                  <CheckCircle2 className="h-3 w-3" /> Completed
+                </Badge>
+              ) : hasFailedAssessment ? (
+                <Badge className="bg-destructive/20 text-destructive border-transparent">
+                  <XCircle className="h-3 w-3" /> Failed
+                </Badge>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => handleToggleExpanded(false)}
+                className="flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-1.5 text-sm font-medium text-white hover:bg-white/20 transition-colors"
+                aria-label="Exit fullscreen"
+              >
+                <Minimize2 className="h-4 w-4" />
+                <span className="hidden sm:inline">Exit fullscreen</span>
+              </button>
+            </div>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
-            {localCompleted && (
-              <Badge className="bg-success/20 text-success border-transparent">
-                <CheckCircle2 className="h-3 w-3" /> Completed
-              </Badge>
-            )}
-            <button
-              type="button"
-              onClick={() => handleToggleExpanded(false)}
-              className="flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-1.5 text-sm font-medium text-white hover:bg-white/20 transition-colors"
-              aria-label="Exit fullscreen"
-            >
-              <Minimize2 className="h-4 w-4" />
-              <span className="hidden sm:inline">Exit fullscreen</span>
-            </button>
-          </div>
-        </div>
-        {/* Video fills the remaining space */}
-        <div className="flex-1 min-h-0 flex items-center justify-center p-2 sm:p-4 overflow-hidden">
+        )}
+
+        <div
+          className={cn(
+            expanded
+              ? "flex-1 min-h-0 flex items-center justify-center p-2 sm:p-4 overflow-hidden"
+              : "w-full"
+          )}
+        >
           <div
-            className="group/player relative aspect-video max-h-full overflow-hidden rounded-xl bg-black flex items-center justify-center"
-            style={{ width: "min(100%, calc((100dvh - 5.5rem) * 16 / 9), 72rem)" }}
+            className={cn(
+              expanded
+                ? "group/player relative aspect-video max-h-full overflow-hidden rounded-xl bg-black flex items-center justify-center"
+                : "group/player relative mx-auto aspect-video w-full max-w-[760px] overflow-hidden rounded-xl bg-black shadow-md ring-1 ring-black/10"
+            )}
+            style={
+              expanded
+                ? { width: "min(100%, calc((100dvh - 5.5rem) * 16 / 9), 72rem)" }
+                : undefined
+            }
           >
             {isYouTube ? (
               <div
-                key={`yt-expanded-${video.id}`}
+                key={`yt-${video.id}`}
                 ref={ytContainerRef}
-                className="pointer-events-none h-full w-full"
+                className="pointer-events-none absolute inset-0 h-full w-full"
               />
             ) : (
               <video
-                key={`html5-expanded-${video.id}`}
+                key={`html5-${video.id}`}
                 ref={videoRef}
                 src={video.videoUrl}
                 poster={video.thumbnail || undefined}
                 playsInline
-                className="h-full w-full object-contain"
+                className="absolute inset-0 h-full w-full object-contain"
                 onLoadedMetadata={applyHtml5PlayerReady}
                 onLoadedData={applyHtml5PlayerReady}
                 onCanPlay={applyHtml5PlayerReady}
                 onDurationChange={applyHtml5PlayerReady}
-                onPlay={() => { hasPlayedOrSeekedRef.current = true; setPlayerStatus("playing"); }}
-                onPlaying={() => { hasPlayedOrSeekedRef.current = true; setPlayerStatus("playing"); }}
+                onPlay={() => {
+                  hasPlayedOrSeekedRef.current = true;
+                  lastTickWallMsRef.current = Date.now();
+                  setPlayerStatus("playing");
+                }}
+                onPlaying={() => {
+                  hasPlayedOrSeekedRef.current = true;
+                  lastTickWallMsRef.current = Date.now();
+                  setPlayerStatus("playing");
+                }}
                 onWaiting={() => setPlayerStatus("buffering")}
                 onTimeUpdate={handleTimeUpdate}
                 onSeeked={handleSeeked}
-                onPause={() => { setPlayerStatus("paused"); handlePause(); }}
-                onEnded={() => { setPlayerStatus("ended"); void handleEnded(); }}
+                onPause={() => {
+                  setPlayerStatus("paused");
+                  handlePause();
+                }}
+                onEnded={() => {
+                  setPlayerStatus("ended");
+                  void handleEnded();
+                }}
               />
             )}
             {customPlayerOverlayAndBar}
           </div>
-        </div>
-      </div>
-    ) : null;
-
-  // Render the right player
-  return (
-    <>
-      {/* Expanded fullscreen overlay — portaled to document.body above animate-page-in and sidebars */}
-      {expandedPlayerLayer &&
-        (typeof document !== "undefined"
-          ? createPortal(expandedPlayerLayer, document.body)
-          : expandedPlayerLayer)}
-
-      {/* Question & assessment overlays — always portaled to document.body above both compact & expanded players */}
-      {videoOverlays}
-
-      {/* ─── Fixed/sticky video stage (stays pinned while scrolling tabs/notes/discussions below) ─── */}
-      <div className="sticky top-2 sm:top-3 z-20 overflow-hidden rounded-2xl border border-border bg-card p-2 sm:p-3 shadow-lg ring-1 ring-black/[0.04]">
-        <div className="group/player relative mx-auto aspect-video w-full max-w-[760px] overflow-hidden rounded-xl bg-black shadow-md ring-1 ring-black/10">
-          {expanded ? (
-            // When expanded, the video element lives in the fullscreen
-            // overlay above. Render a placeholder here so videoRef/
-            // ytContainerRef don't point at a hidden second video element.
-            <div key="expanded-placeholder" className="flex h-full w-full items-center justify-center text-white/40">
-              <PlayCircle className="h-8 w-8" />
-            </div>
-          ) : isYouTube ? (
-            <div
-              key={`yt-compact-${video.id}`}
-              ref={ytContainerRef}
-              className="pointer-events-none absolute inset-0 h-full w-full"
-            />
-          ) : (
-            <video
-              key={`html5-compact-${video.id}`}
-              ref={videoRef}
-              src={video.videoUrl}
-              poster={video.thumbnail || undefined}
-              playsInline
-              className="absolute inset-0 h-full w-full"
-              onLoadedMetadata={applyHtml5PlayerReady}
-              onLoadedData={applyHtml5PlayerReady}
-              onCanPlay={applyHtml5PlayerReady}
-              onDurationChange={applyHtml5PlayerReady}
-              onPlay={() => { hasPlayedOrSeekedRef.current = true; setPlayerStatus("playing"); }}
-              onPlaying={() => { hasPlayedOrSeekedRef.current = true; setPlayerStatus("playing"); }}
-              onWaiting={() => setPlayerStatus("buffering")}
-              onTimeUpdate={handleTimeUpdate}
-              onSeeked={handleSeeked}
-              onPause={() => { setPlayerStatus("paused"); handlePause(); }}
-              onEnded={() => { setPlayerStatus("ended"); void handleEnded(); }}
-            />
-          )}
-          {!expanded && customPlayerOverlayAndBar}
         </div>
       </div>
 
@@ -2850,9 +3118,13 @@ function VideoPlayer({
               </Badge>
             )}
             {assessmentStatusBadge}
-            {localCompleted ? (
+            {lessonCompleted ? (
               <Badge className="bg-teal-50 text-teal-700 border-transparent">
                 <CheckCircle2 className="h-3 w-3" /> Completed
+              </Badge>
+            ) : hasFailedAssessment ? (
+              <Badge className="bg-destructive/15 text-destructive border-transparent">
+                <XCircle className="h-3 w-3" /> Failed
               </Badge>
             ) : (
               <Badge variant="outline" className="text-muted-foreground border-border">
@@ -3121,26 +3393,35 @@ function AssessmentResultOverlay({
 
         {/* Footer actions */}
         <div className="flex items-center justify-end gap-2 border-t border-border bg-muted/30 px-4 py-3">
-          {(passed || alreadyPassedBefore) && (
+          {passed ? (
             <Button
               onClick={onDismiss}
-              variant={passed ? "default" : "outline"}
+              variant="default"
               size="sm"
               className="gap-2 shadow-sm"
             >
               <CheckCircle2 className="h-4 w-4" /> Done
             </Button>
-          )}
-          {!passed && (
-            <Button
-              onClick={onRetake}
-              disabled={submitting}
-              size="sm"
-              className="gap-2 shadow-sm"
-            >
-              <RefreshCw className={cn("h-4 w-4", submitting && "animate-spin")} />
-              {submitting ? "Retaking…" : "Retake Assessment"}
-            </Button>
+          ) : (
+            <>
+              <Button
+                onClick={onDismiss}
+                variant="outline"
+                size="sm"
+                className="gap-2"
+              >
+                Close
+              </Button>
+              <Button
+                onClick={onRetake}
+                disabled={submitting}
+                size="sm"
+                className="gap-2 shadow-sm"
+              >
+                <RefreshCw className={cn("h-4 w-4", submitting && "animate-spin")} />
+                {submitting ? "Retaking…" : "Retake Assessment"}
+              </Button>
+            </>
           )}
         </div>
       </div>
@@ -3154,12 +3435,16 @@ function MaterialRow({ material }: { material: MaterialItem }) {
   const { t } = useI18n();
   const isLink = material.type === "LINK";
   const Icon = isLink ? LinkIcon : FileText;
+  const href = isLink
+    ? material.fileUrl
+    : toDownloadUrl(material.fileUrl, material.title);
   return (
     <li>
       <a
-        href={material.fileUrl}
-        target="_blank"
-        rel="noreferrer"
+        href={href}
+        target={isLink ? "_blank" : undefined}
+        rel={isLink ? "noreferrer" : undefined}
+        download={isLink ? undefined : ""}
         className="group flex items-start gap-3 rounded-lg border border-border bg-card p-3 hover:border-accent/40 hover:bg-soft-sage/40 transition-all duration-200"
       >
         <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent/10 text-accent shrink-0 ring-1 ring-accent/20">
@@ -3252,10 +3537,8 @@ function AssignmentPanel({
   function handleDownloadBrief() {
     if (assignment.fileUrl) {
       const a = document.createElement("a");
-      a.href = assignment.fileUrl;
+      a.href = toDownloadUrl(assignment.fileUrl, assignment.title || "assignment");
       a.download = "";
-      a.target = "_blank";
-      a.rel = "noreferrer";
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -3425,12 +3708,11 @@ function AssignmentPanel({
                   )}
 
                   <a
-                    href={submission.fileUrl}
-                    target="_blank"
-                    rel="noreferrer"
+                    href={toDownloadUrl(submission.fileUrl, `${assignment.title || course.title}-submission`)}
+                    download=""
                     className="inline-flex items-center gap-2 text-sm text-accent hover:underline"
                   >
-                    <Download className="h-3.5 w-3.5" /> View your uploaded file
+                    <Download className="h-3.5 w-3.5" /> Download your uploaded file
                   </a>
 
                   {submission.reviewNotes && (
@@ -3528,27 +3810,52 @@ function AssignmentPanel({
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    Assignment Brief Document
+                    Assignment Brief Document ({getFileExtensionLabel(assignment.fileUrl)})
                   </p>
                   <div className="flex items-center gap-2">
-                    <a
-                      href={assignment.fileUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline"
-                    >
-                      <ExternalLink className="h-3 w-3" /> Open in new tab
-                    </a>
+                    {isBrowserPreviewableDoc(assignment.fileUrl) && (
+                      <a
+                        href={assignment.fileUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline"
+                      >
+                        <ExternalLink className="h-3 w-3" /> Open in new tab
+                      </a>
+                    )}
                     <Button size="sm" variant="outline" onClick={handleDownloadBrief} className="gap-1.5 h-8">
                       <Download className="h-3.5 w-3.5" /> Download
                     </Button>
                   </div>
                 </div>
-                <iframe
-                  src={assignment.fileUrl}
-                  title={assignment.title || "Assignment Brief"}
-                  className="w-full h-[360px] rounded-lg border border-border bg-background"
-                />
+                {isImageDoc(assignment.fileUrl) ? (
+                  <div className="overflow-hidden rounded-lg border border-border bg-muted/20 p-2">
+                    <img
+                      src={assignment.fileUrl}
+                      alt={assignment.title || "Assignment Brief"}
+                      className="max-h-[360px] w-full object-contain"
+                    />
+                  </div>
+                ) : isBrowserPreviewableDoc(assignment.fileUrl) ? (
+                  <iframe
+                    src={assignment.fileUrl}
+                    title={assignment.title || "Assignment Brief"}
+                    className="w-full h-[360px] rounded-lg border border-border bg-background"
+                  />
+                ) : (
+                  <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border bg-muted/30 p-8 text-center">
+                    <FileText className="h-10 w-10 text-accent mb-2" />
+                    <p className="text-sm font-medium text-foreground">
+                      {getFileExtensionLabel(assignment.fileUrl)} Document Attached
+                    </p>
+                    <p className="text-xs text-muted-foreground mt-1 max-w-sm">
+                      This file format cannot be previewed directly inside the browser. Click Download below to open it on your device.
+                    </p>
+                    <Button size="sm" onClick={handleDownloadBrief} className="mt-4 gap-1.5">
+                      <Download className="h-3.5 w-3.5" /> Download {getFileExtensionLabel(assignment.fileUrl)} File
+                    </Button>
+                  </div>
+                )}
               </div>
             )}
             {!assignment.fileUrl && (

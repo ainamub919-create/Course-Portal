@@ -29,8 +29,9 @@ import { useAppStore } from "@/stores/app-store";
 import { useI18n } from "@/lib/i18n/store";
 import { toast } from "@/hooks/use-toast";
 import { fileExtIcon, formatDate } from "@/types";
+import { toDownloadUrl, isLocalUploadUrl } from "@/lib/upload-url";
 import {
-  FileText, Search, Plus, MoreHorizontal, Pencil, Trash2, ExternalLink,
+  FileText, Search, Plus, MoreHorizontal, Pencil, Trash2, ExternalLink, Download,
   FileType, FileType2, Presentation, Link as LinkIcon,
 } from "lucide-react";
 
@@ -224,13 +225,14 @@ export function AdminMaterials() {
                   <TableCell className="text-right">
                     <div className="flex items-center justify-end gap-1">
                       <a
-                        href={m.fileUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                        href={isLocalUploadUrl(m.fileUrl) ? toDownloadUrl(m.fileUrl, m.title) : m.fileUrl}
+                        download={isLocalUploadUrl(m.fileUrl) ? "" : undefined}
+                        target={isLocalUploadUrl(m.fileUrl) ? undefined : "_blank"}
+                        rel={isLocalUploadUrl(m.fileUrl) ? undefined : "noopener noreferrer"}
                         className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-accent"
                         aria-label={t("common.view")}
                       >
-                        <ExternalLink className="h-3.5 w-3.5" />
+                        {isLocalUploadUrl(m.fileUrl) ? <Download className="h-3.5 w-3.5" /> : <ExternalLink className="h-3.5 w-3.5" />}
                       </a>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useState, useEffect } from "react";
 import { Building2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -24,6 +25,12 @@ export function UniversityBadge({
   className?: string;
   size?: "sm" | "xs";
 }) {
+  const [imgFailed, setImgFailed] = useState(false);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [university?.logo]);
+
   if (!university) return null;
 
   const sizing =
@@ -38,10 +45,11 @@ export function UniversityBadge({
         className
       )}
     >
-      {university.logo ? (
+      {university.logo && !imgFailed ? (
         <img
           src={university.logo}
           alt=""
+          onError={() => setImgFailed(true)}
           className={cn("rounded-full object-cover ring-1 ring-accent/20", sizing.img)}
         />
       ) : (
@@ -56,5 +64,40 @@ export function UniversityBadge({
       )}
       <span className="truncate max-w-[160px]">{university.name}</span>
     </span>
+  );
+}
+
+/**
+ * UniversityLogo — renders a university's logo image with automatic fallback
+ * when the image URL is missing or fails to load (404).
+ */
+export function UniversityLogo({
+  src,
+  alt,
+  className,
+  fallback,
+}: {
+  src: string | null | undefined;
+  alt: string;
+  className?: string;
+  fallback: React.ReactNode;
+}) {
+  const [imgFailed, setImgFailed] = useState(false);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [src]);
+
+  if (!src || imgFailed) {
+    return <>{fallback}</>;
+  }
+
+  return (
+    <img
+      src={src}
+      alt={alt}
+      onError={() => setImgFailed(true)}
+      className={className}
+    />
   );
 }

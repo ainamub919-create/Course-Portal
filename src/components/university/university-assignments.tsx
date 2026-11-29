@@ -31,8 +31,9 @@ import { useAppStore } from "@/stores/app-store";
 import { useI18n } from "@/lib/i18n/store";
 import { toast } from "@/hooks/use-toast";
 import { formatDate } from "@/types";
+import { toDownloadUrl } from "@/lib/upload-url";
 import {
-  ClipboardList, Search, Plus, MoreHorizontal, Pencil, Trash2, ExternalLink, Eye,
+  ClipboardList, Search, Plus, MoreHorizontal, Pencil, Trash2, Download, Eye,
 } from "lucide-react";
 
 interface CourseListItem {
@@ -212,13 +213,12 @@ export function UniversityAssignments() {
                       </Button>
                       {a.fileUrl && (
                         <a
-                          href={a.fileUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
+                          href={toDownloadUrl(a.fileUrl, a.title)}
+                          download=""
                           className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-accent"
-                          aria-label="View assignment brief"
+                          aria-label="Download assignment brief"
                         >
-                          <ExternalLink className="h-3.5 w-3.5" />
+                          <Download className="h-3.5 w-3.5" />
                         </a>
                       )}
                       <Button
@@ -288,12 +288,11 @@ export function UniversityAssignments() {
               )}
               {viewTarget.fileUrl && (
                 <a
-                  href={viewTarget.fileUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  href={toDownloadUrl(viewTarget.fileUrl, viewTarget.title)}
+                  download=""
                   className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm font-medium text-accent hover:bg-muted"
                 >
-                  <ExternalLink className="h-4 w-4" /> Open Attachment
+                  <Download className="h-4 w-4" /> Download Attachment
                 </a>
               )}
             </div>
@@ -502,8 +501,8 @@ function AssignmentFormDialog({
             <Input id="ga-file" type="file" onChange={(e) => setFile(e.target.files?.[0] || null)} accept=".pdf,.doc,.docx,.ppt,.pptx,.txt" />
             {target?.fileUrl && (
               <div className="flex items-center gap-2 text-xs">
-                <a href={target.fileUrl} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline inline-flex items-center gap-1">
-                  <ExternalLink className="h-3 w-3" /> Current file
+                <a href={toDownloadUrl(target.fileUrl, target.title)} download="" className="text-accent hover:underline inline-flex items-center gap-1">
+                  <Download className="h-3 w-3" /> Current file
                 </a>
                 <label className="flex items-center gap-1 text-muted-foreground">
                   <Checkbox checked={clearFile} onCheckedChange={(v) => setClearFile(!!v)} />

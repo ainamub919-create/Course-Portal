@@ -129,7 +129,7 @@ export async function POST(
       where: { studentId_videoId: { studentId: user.id, videoId } },
     });
 
-    // Upsert assessment — increment attempt counter while preserving previously earned pass status
+    // Upsert assessment — record the actual result (score & pass/fail) of this attempt
     const assessment = await db.videoAssessment.upsert({
       where: { studentId_videoId: { studentId: user.id, videoId } },
       create: {
@@ -141,8 +141,8 @@ export async function POST(
         attempts: 1,
       },
       update: {
-        score: existing?.passed ? Math.max(existing.score, score) : score,
-        passed: Boolean(existing?.passed || passed),
+        score,
+        passed,
         answers: JSON.stringify(evaluated),
         attempts: (existing?.attempts ?? 0) + 1,
       },

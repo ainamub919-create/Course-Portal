@@ -66,6 +66,20 @@ export function markApiCacheUrlStale(urlMatch: string) {
   }
 }
 
+async function fetchOnce(url: string): Promise<Response> {
+  const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), 25_000) : null;
+  try {
+    return await authFetch(url, {
+      cache: "no-store",
+      credentials: "include",
+      ...(controller ? { signal: controller.signal } : {}),
+    });
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 async function fetchAndCache<T>(
   cacheKey: string,
   url: string,
@@ -78,22 +92,48 @@ async function fetchAndCache<T>(
     }
   }
 
-  const req = authFetch(url, { cache: "no-store", credentials: "include" })
-    .then(async (res) => {
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || `Request failed (${res.status})`);
-      apiCache.set(cacheKey, {
-        data: json,
-        fetchedAt: Date.now(),
-        stale: false,
-      });
-      return json as T;
-    })
-    .finally(() => {
-      if (inFlightRequests.get(cacheKey) === req) {
-        inFlightRequests.delete(cacheKey);
+  const req = (async () => {
+    let lastError: Error | null = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const res = await fetchOnce(url);
+        const text = await res.text();
+        let json: any = {};
+        try {
+          json = text ? JSON.parse(text) : {};
+        } catch {
+          throw new Error(`Unexpected server response (${res.status})`);
+        }
+        if (!res.ok) {
+          const err = new Error(json.error || `Request failed (${res.status})`);
+          if (res.status >= 500 && attempt === 0) {
+            lastError = err;
+            await new Promise((r) => setTimeout(r, 400));
+            continue;
+          }
+          throw err;
+        }
+        apiCache.set(cacheKey, {
+          data: json,
+          fetchedAt: Date.now(),
+          stale: false,
+        });
+        return json as T;
+      } catch (e: any) {
+        lastError = e instanceof Error ? e : new Error(String(e || "Network error"));
+        if (attempt === 0 && !lastError.message.includes("401") && !lastError.message.includes("403")) {
+          await new Promise((r) => setTimeout(r, 400));
+          continue;
+        }
+        throw lastError;
       }
-    });
+    }
+    throw lastError || new Error("Request failed");
+  })().finally(() => {
+    if (inFlightRequests.get(cacheKey) === req) {
+      inFlightRequests.delete(cacheKey);
+    }
+  });
 
   inFlightRequests.set(cacheKey, req);
   return req;
@@ -133,6 +173,9 @@ export function useApiFetch<T>(
       const entry = apiCache.get(key);
       if (entry) entry.stale = true;
     }
+    setState((prev) =>
+      prev.error !== null ? { url: activeUrl, data: prev.data, error: null } : prev
+    );
     setNonce((n) => n + 1);
   }, [activeUrl]);
 

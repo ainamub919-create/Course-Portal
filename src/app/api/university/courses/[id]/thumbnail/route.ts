@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { requireUniversityOwner, handleAuthError, errorResponse } from "@/lib/auth";
+import {
+  requireUniversityCourseAccess,
+  handleAuthError,
+  errorResponse,
+} from "@/lib/auth";
 import {
   saveUploadedFile,
   validateExt,
@@ -9,28 +13,20 @@ import {
 
 /**
  * POST /api/university/courses/[id]/thumbnail
- * Upload a thumbnail image for a university-owned course.
+ * Upload a thumbnail image for a university-owned or instructor-assigned course.
  */
 export async function POST(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const user = await requireUniversityOwner();
     const { id } = await params;
-
-    const existing = await db.course.findUnique({
-      where: { id },
-      select: { universityId: true },
-    });
-    if (!existing || existing.universityId !== user.universityId) {
-      return errorResponse("Not found", 404);
-    }
+    await requireUniversityCourseAccess(id);
 
     const formData = await req.formData();
     const file = formData.get("file");
-    if (!file || !(file instanceof File)) {
-      return errorResponse("No file uploaded", 400);
+    if (!file || !(file instanceof File) || file.size === 0) {
+      return errorResponse("No valid image file uploaded", 400);
     }
     const ext = "." + (file.name.split(".").pop() || "").toLowerCase();
     if (!validateExt(ext, ALLOWED_IMAGE_EXT)) {

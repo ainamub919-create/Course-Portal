@@ -1,7 +1,7 @@
 "use client";
 import { useI18n } from "@/lib/i18n/store";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useAppStore } from "@/stores/app-store";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/shared/empty-state";
 import { CourseThumbnail } from "@/components/shared/course-thumbnail";
+import { UniversityLogo } from "@/components/shared/university-badge";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
@@ -16,7 +17,7 @@ import { useApiFetch } from "@/hooks/use-api";
 import {
   ArrowLeft, ArrowRight, BookOpen, Video, Building2, Globe, Mail,
   Phone, MapPin, ShieldCheck, Lock, Search, X, GraduationCap,
-  Sparkles, Users, SlidersHorizontal,
+  CheckCircle2, Users, SlidersHorizontal,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -30,6 +31,8 @@ interface UniversityProfile {
   contactEmail: string | null;
   contactPhone: string | null;
   location: string | null;
+  level1Name?: string | null;
+  level2Name?: string | null;
   socialLinks: Record<string, string>;
 }
 
@@ -73,6 +76,10 @@ export function UniversityProfilePage({ universityId }: { universityId: string }
   const { data, loading, error } = useApiFetch<UniversityProfileData>(
     `/api/public/universities/${universityId}`
   );
+  const [coverFailed, setCoverFailed] = useState(false);
+  useEffect(() => {
+    setCoverFailed(false);
+  }, [universityId, data?.university?.coverImage]);
 
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("all");
@@ -160,23 +167,24 @@ export function UniversityProfilePage({ universityId }: { universityId: string }
       {/* ─── Hero cover + branding ─── */}
       <Card className="overflow-hidden border-border shadow-sm">
         {/* Cover banner */}
-        <div className="relative h-48 sm:h-56 md:h-64 overflow-hidden bg-gradient-to-br from-primary via-primary to-accent/80">
-          {university.coverImage ? (
+        <div className="relative h-48 sm:h-56 md:h-64 overflow-hidden bg-gradient-to-br from-[#3D5250] via-[#384C4B] to-[#2B3B3A]">
+          {university.coverImage && !coverFailed ? (
             <img
               src={university.coverImage}
               alt={`${university.name} cover`}
+              onError={() => setCoverFailed(true)}
               className="h-full w-full object-cover"
             />
           ) : (
             <div
-              className="absolute inset-0"
+              className="pointer-events-none absolute inset-0"
               style={{
                 backgroundImage:
-                  "radial-gradient(circle at 20% 50%, rgba(120,151,134,0.45), transparent 55%), radial-gradient(circle at 85% 15%, rgba(252,252,250,0.14), transparent 45%), radial-gradient(circle at 70% 90%, rgba(67,134,106,0.35), transparent 50%)",
+                  "radial-gradient(circle at 20% 50%, rgba(212,156,47,0.34), transparent 55%), radial-gradient(circle at 85% 15%, rgba(255,255,255,0.12), transparent 45%), radial-gradient(circle at 70% 90%, rgba(46,125,91,0.30), transparent 50%)",
               }}
             />
           )}
-          <div className="absolute inset-0 bg-gradient-to-t from-primary/40 via-transparent to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#2B3B3A]/45 via-transparent to-transparent" />
         </div>
 
         {/* Branding row */}
@@ -184,27 +192,23 @@ export function UniversityProfilePage({ universityId }: { universityId: string }
           {/* Logo overlapping cover */}
           <div className="-mt-14 sm:-mt-20 md:-mt-24 mb-4 flex flex-col sm:flex-row sm:items-end gap-4">
             <div className="flex h-20 w-20 sm:h-24 sm:w-24 md:h-28 md:w-28 items-center justify-center rounded-2xl bg-card shadow-md ring-1 ring-border overflow-hidden shrink-0">
-              {university.logo ? (
-                <img
-                  src={university.logo}
-                  alt={university.name}
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                <span className="flex h-full w-full items-center justify-center bg-primary text-primary-foreground">
-                  <GraduationCap className="h-10 w-10" />
-                </span>
-              )}
+              <UniversityLogo
+                src={university.logo}
+                alt={university.name}
+                className="h-full w-full object-cover"
+                fallback={
+                  <span className="flex h-full w-full items-center justify-center bg-primary text-primary-foreground">
+                    <GraduationCap className="h-10 w-10" />
+                  </span>
+                }
+              />
             </div>
             <div className="flex-1 min-w-0 sm:pb-2">
-              <div className="flex items-center gap-2 mb-1">
-                <Badge className="bg-soft-sage text-primary border-accent/15">
-                  <Building2 className="h-3 w-3" /> University
-                </Badge>
-                <Badge variant="outline" className="text-muted-foreground border-border">
-                  <BookOpen className="h-3 w-3" /> {data.totalCourses} course{data.totalCourses === 1 ? "" : "s"}
-                </Badge>
-              </div>
+              <p className="text-xs font-medium text-muted-foreground mb-1">
+                {[university.level1Name, university.level2Name, `${data.totalCourses} course${data.totalCourses === 1 ? "" : "s"}`]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
               <h1 className="font-heading text-2xl md:text-3xl font-bold tracking-tight text-foreground">
                 {university.name}
               </h1>
@@ -229,9 +233,9 @@ export function UniversityProfilePage({ universityId }: { universityId: string }
               <Button
                 size="sm"
                 onClick={() => navigate(["register"])}
-                className="gap-2 shadow-sm"
+                className="gap-2 shadow-sm bg-[#D49C2F] text-[#1C2827] font-semibold hover:bg-[#C48D23] rounded-full px-4"
               >
-                Enroll <ArrowRight className="h-4 w-4" />
+                Enroll <ArrowRight className="h-4 w-4 rtl-mirror" />
               </Button>
             </div>
           </div>
@@ -317,7 +321,7 @@ export function UniversityProfilePage({ universityId }: { universityId: string }
           value={data.categories.length}
         />
         <StatPill
-          icon={<Sparkles className="h-4 w-4" />}
+          icon={<CheckCircle2 className="h-4 w-4" />}
           label="Free Courses"
           value={data.courses.filter((c) => c.accessType === "FREE").length}
         />
@@ -461,39 +465,23 @@ function ProfileCourseCard({ course }: { course: ProfileCourse }) {
           className="h-full w-full"
           showPlayOverlay
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-transparent" />
-        <div className="absolute top-3 left-3 flex flex-wrap gap-1.5">
-          <Badge
-            className={cn(
-              course.accessType === "FREE"
-                ? "bg-success/15 text-success border-transparent backdrop-blur-sm"
-                : "bg-primary text-primary-foreground border-transparent shadow-sm"
-            )}
-          >
-            {course.accessType === "FREE" ? "Free" : "Paid"}
-          </Badge>
-          <Badge
-            className={cn("backdrop-blur-sm", LEVEL_BADGE_CLASS[course.level])}
-          >
-            {LEVEL_LABELS[course.level]}
-          </Badge>
-          {course.category && (
-            <Badge variant="outline" className="bg-background/85 backdrop-blur-sm border-border/60 text-foreground">
-              {course.category}
-            </Badge>
-          )}
-        </div>
-        {course.accessType === "PAID" && (
-          <div className="absolute top-3 right-3">
-            <div className="flex items-center gap-1 rounded-full bg-background/85 px-2 py-1 text-xs font-medium text-muted-foreground backdrop-blur">
-              <Lock className="h-3 w-3" /> Subscription
-            </div>
-          </div>
-        )}
       </div>
 
       <CardContent className="p-5 space-y-3">
         <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <span className={course.accessType === "FREE" ? "font-semibold text-success" : "font-semibold text-accent"}>
+              {course.accessType === "FREE" ? "Free" : "Paid"}
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>{LEVEL_LABELS[course.level]}</span>
+            {course.category && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="truncate">{course.category}</span>
+              </>
+            )}
+          </div>
           <h3 className="font-heading text-base font-semibold text-foreground line-clamp-1 group-hover:text-accent transition-colors">
             {course.title}
           </h3>
@@ -502,7 +490,7 @@ function ProfileCourseCard({ course }: { course: ProfileCourse }) {
           </p>
         </div>
 
-        <div className="flex items-center gap-4 border-t border-border pt-3 text-xs text-muted-foreground">
+        <div className="flex items-center gap-4 border-t border-border pt-3 text-xs text-muted-foreground tabular-nums">
           <span className="flex items-center gap-1.5">
             <BookOpen className="h-3.5 w-3.5 text-accent" /> {course.topicsCount} topics
           </span>

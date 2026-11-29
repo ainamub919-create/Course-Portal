@@ -5,6 +5,8 @@ import {
   getStudentSubscription,
   handleAuthError,
 } from "@/lib/auth";
+import { getPlatformSettings } from "@/lib/platform-settings";
+import { normalizeUploadUrl } from "@/lib/upload-url";
 
 export async function GET() {
   try {
@@ -26,6 +28,8 @@ export async function GET() {
       lastProgressRows,
       assignments,
       recentCertificatesRaw,
+      totalCertificatesCount,
+      platformSettings,
     ] = await Promise.all([
       // 1. Student subscription
       getStudentSubscription(user.id),
@@ -99,8 +103,19 @@ export async function GET() {
         where: { studentId: user.id },
         orderBy: { issuedAt: "desc" },
         take: 5,
-        include: { course: { select: { title: true } } },
+        include: {
+          course: {
+            select: {
+              title: true,
+              university: { select: { name: true } },
+            },
+          },
+        },
       }),
+      // 10. Total certificates count
+      db.certificate.count({ where: { studentId: user.id } }),
+      // 11. Platform branding
+      getPlatformSettings(),
     ]);
 
     // ─── Build lookup maps (in-memory, no DB queries) ───
@@ -134,7 +149,7 @@ export async function GET() {
     function computeStats(courseId: string) {
       const videos = videosByCourse.get(courseId) || [];
       const totalVideos = videos.length;
-      if (totalVideos === 0) return { totalVideos: 0, completedVideos: 0, percent: 100 };
+      if (totalVideos === 0) return { totalVideos: 0, completedVideos: 0, percent: 0 };
       let completedVideos = 0;
       for (const v of videos) {
         const p = progressMap.get(v.id);
@@ -154,7 +169,16 @@ export async function GET() {
     let inProgressCourses = 0;
     let completedCourses = 0;
     let overallPercentSum = 0;
+    let totalLessonsCompleted = 0;
+    let totalLessonsAvailable = 0;
     const continueLearning: any[] = [];
+    const courseProgressChart: {
+      id: string;
+      title: string;
+      percent: number;
+      completedLessons: number;
+      totalLessons: number;
+    }[] = [];
 
     // Build a map of courseId → latest progress (for continue learning)
     const latestProgressByCourse = new Map<string, { videoId: string; updatedAt: Date }>();
@@ -170,18 +194,30 @@ export async function GET() {
 
     for (const cid of accessibleCourseIds) {
       const stats = computeStats(cid);
+      const courseMeta = allCourses.find((c) => c.id === cid);
       availableCourses++;
       overallPercentSum += stats.percent;
-      if (stats.completedVideos === stats.totalVideos) {
+      totalLessonsCompleted += stats.completedVideos;
+      totalLessonsAvailable += stats.totalVideos;
+      if (stats.totalVideos > 0 && stats.completedVideos === stats.totalVideos) {
         completedCourses++;
       } else if (stats.completedVideos > 0) {
         inProgressCourses++;
       }
 
+      if (courseMeta && courseProgressChart.length < 6) {
+        courseProgressChart.push({
+          id: cid,
+          title: courseMeta.title.length > 18 ? courseMeta.title.slice(0, 16) + "…" : courseMeta.title,
+          percent: stats.percent,
+          completedLessons: stats.completedVideos,
+          totalLessons: stats.totalVideos,
+        });
+      }
+
       // Continue learning: if student has progress in this course
       const latest = latestProgressByCourse.get(cid);
       if (latest) {
-        const courseMeta = allCourses.find((c) => c.id === cid);
         const video = allPublishedVideos.find((v) => v.id === latest.videoId);
         const firstVideo = videosByCourse.get(cid)?.[0];
         const uni = courseMeta?.university;
@@ -203,6 +239,10 @@ export async function GET() {
 
     const overallPercent =
       availableCourses > 0 ? Math.round(overallPercentSum / availableCourses) : 0;
+    const notStartedCourses = Math.max(
+      0,
+      availableCourses - inProgressCourses - completedCourses
+    );
 
     // Sort continue-learning by recency, take 6
     continueLearning.sort((a, b) => {
@@ -216,7 +256,7 @@ export async function GET() {
     for (const a of assignments) {
       if (!accessibleCourseSet.has(a.course.id)) continue;
       const stats = computeStats(a.course.id);
-      const completed = stats.completedVideos === stats.totalVideos;
+      const completed = stats.totalVideos > 0 && stats.completedVideos === stats.totalVideos;
       upcomingAssignments.push({
         id: a.id,
         courseId: a.course.id,
@@ -235,6 +275,12 @@ export async function GET() {
       courseTitle: c.course.title,
       issuedAt: c.issuedAt,
       certificateNumber: c.certificateNumber,
+      appName: platformSettings.appName,
+      universityName: c.universityName || c.course.university?.name || null,
+      instructorName: c.instructorName || null,
+      instructorSignatureUrl: c.instructorSignatureUrl
+        ? normalizeUploadUrl(c.instructorSignatureUrl)
+        : null,
     }));
 
     // ─── Upcoming activities ───
@@ -285,15 +331,26 @@ export async function GET() {
     });
     upcomingActivities.splice(8);
 
+    const pendingAssignmentsCount = upcomingAssignments.filter((a) => !a.submitted).length;
+
     return NextResponse.json({
       welcomeName: firstName,
       subscription,
       learning: {
         availableCourses,
+        notStartedCourses,
         inProgressCourses,
         completedCourses,
         overallPercent,
       },
+      summary: {
+        totalLessonsCompleted,
+        totalLessonsAvailable,
+        totalAssignmentsCount: upcomingAssignments.length,
+        pendingAssignmentsCount,
+        certificatesCount: totalCertificatesCount,
+      },
+      courseProgressChart,
       continueLearning,
       upcomingAssignments,
       upcomingActivities,

@@ -9,7 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/shared/empty-state";
 import { CourseThumbnail } from "@/components/shared/course-thumbnail";
-import { UniversityBadge, type UniversityRef } from "@/components/shared/university-badge";
+import { UniversityBadge, UniversityLogo, type UniversityRef } from "@/components/shared/university-badge";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
@@ -120,17 +120,16 @@ export function CoursesPage() {
                   )}
                   aria-pressed={isActive}
                 >
-                  {u.logo ? (
-                    <img
-                      src={u.logo}
-                      alt={`${u.name} logo`}
-                      className="h-9 w-9 shrink-0 rounded-lg object-cover bg-white ring-1 ring-border"
-                    />
-                  ) : (
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground ring-1 ring-primary/30">
-                      <Building2 className="h-4 w-4" />
-                    </span>
-                  )}
+                  <UniversityLogo
+                    src={u.logo}
+                    alt={`${u.name} logo`}
+                    className="h-9 w-9 shrink-0 rounded-lg object-cover bg-white ring-1 ring-border"
+                    fallback={
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground ring-1 ring-primary/30">
+                        <Building2 className="h-4 w-4" />
+                      </span>
+                    }
+                  />
                   <div className="min-w-0">
                     <p className="text-sm font-medium text-foreground line-clamp-1 group-hover:text-primary transition-colors">
                       {u.name}
@@ -301,7 +300,7 @@ export function CoursesPage() {
               className="group cursor-pointer overflow-hidden p-0 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-accent/40"
               onClick={() => navigate(["register"])}
             >
-              <div className="relative h-44 overflow-hidden bg-muted">
+                <div className="relative h-44 overflow-hidden bg-muted">
                 <CourseThumbnail
                   thumbnail={c.thumbnail}
                   firstVideoUrl={(c as any).firstVideoUrl}
@@ -310,33 +309,28 @@ export function CoursesPage() {
                   className="h-full w-full"
                   showPlayOverlay
                 />
-                <div className="absolute top-3 left-3 flex gap-1.5">
-                  <Badge
-                    variant={c.accessType === "FREE" ? "secondary" : "default"}
-                    className={cn(
-                      c.accessType === "FREE"
-                        ? "bg-success/15 text-success hover:bg-success/20"
-                        : "bg-primary text-primary-foreground"
-                    )}
-                  >
-                    {c.accessType === "FREE" ? t("common.free") : t("common.paid")}
-                  </Badge>
-                  {c.category && (
-                    <Badge variant="outline" className="border-border bg-background/85 backdrop-blur">
-                      {c.category}
-                    </Badge>
-                  )}
-                </div>
-                {c.accessType === "PAID" && (
-                  <div className="absolute top-3 right-3">
-                    <div className="flex items-center gap-1 rounded-full bg-background/85 px-2 py-1 text-xs font-medium text-muted-foreground backdrop-blur">
-                      <Lock className="h-3 w-3" /> {t("courses.subscription")}
-                    </div>
-                  </div>
-                )}
               </div>
               <CardContent className="space-y-2.5 p-5">
                 <div className="space-y-2">
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <span className={c.accessType === "FREE" ? "font-semibold text-success" : "font-semibold text-accent"}>
+                      {c.accessType === "FREE" ? t("common.free") : t("common.paid")}
+                    </span>
+                    {c.category && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span className="truncate">{c.category}</span>
+                      </>
+                    )}
+                    {c.accessType === "PAID" && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span className="inline-flex items-center gap-1">
+                          <Lock className="h-3 w-3" /> {t("courses.subscription")}
+                        </span>
+                      </>
+                    )}
+                  </div>
                   <h3 className="font-heading text-[15px] font-semibold tracking-tight text-foreground line-clamp-1 transition-colors group-hover:text-primary">
                     {c.title}
                   </h3>
@@ -347,7 +341,7 @@ export function CoursesPage() {
                     {c.description || t("courses.noDescription")}
                   </p>
                 </div>
-                <div className="flex items-center gap-4 border-t border-border pt-3 text-xs text-muted-foreground">
+                <div className="flex items-center gap-4 border-t border-border pt-3 text-xs text-muted-foreground tabular-nums">
                   <span className="flex items-center gap-1.5">
                     <BookOpen className="h-3.5 w-3.5" /> {c.topicsCount} {t("courses.topics")}
                   </span>
@@ -368,16 +362,16 @@ export function CoursesPage() {
 
       {/* CTA when filtering by university */}
       {activeUniversity && filtered.length > 0 && (
-        <div className="mt-10 flex flex-col items-center gap-3 rounded-lg border border-accent/20 bg-soft-sage/40 p-6 text-center">
+        <div className="mt-10 flex flex-col items-center gap-3 rounded-2xl border border-border bg-soft-sage p-6 text-center">
           <p className="text-sm text-muted-foreground">
             {t("courses.readyToStartAt").replace("{name}", activeUniversity.name)}
           </p>
           <Button
             onClick={() => navigate(["register"])}
-            className="gap-2 shadow-sm bg-primary text-primary-foreground hover:bg-primary/90"
+            className="gap-2 shadow-sm bg-[#D49C2F] text-[#1C2827] font-semibold hover:bg-[#C48D23] rounded-full px-6"
           >
             {t("courses.createAnAccount")}
-            <ArrowRight className="h-4 w-4" />
+            <ArrowRight className="h-4 w-4 rtl-mirror" />
           </Button>
         </div>
       )}

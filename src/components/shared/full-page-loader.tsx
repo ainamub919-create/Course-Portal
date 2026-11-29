@@ -1,22 +1,25 @@
 "use client";
 
+import { useState } from "react";
 import { GraduationCap } from "lucide-react";
 import { useAppStore } from "@/stores/app-store";
 
 export function FullPageLoader() {
   const branding = useAppStore((s) => s.branding);
   const appName = branding.appName || "CourseLearn";
+  const [imgFailed, setImgFailed] = useState(false);
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center gap-4 bg-background">
       <div className="relative">
         <div className="absolute inset-0 rounded-full bg-accent/20 blur-2xl animate-pulse" />
         <div className="relative h-14 w-14 overflow-hidden rounded-2xl bg-primary text-primary-foreground flex items-center justify-center shadow-lg">
-          {branding.logoUrl ? (
+          {branding.logoUrl && !imgFailed ? (
             <img
               key="loader-logo-img"
               src={branding.logoUrl}
               alt={appName}
+              onError={() => setImgFailed(true)}
               className="h-full w-full object-contain bg-card p-1"
             />
           ) : (

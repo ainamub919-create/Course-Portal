@@ -25,8 +25,9 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { useApiFetch } from "@/hooks/use-api";
 import { useI18n } from "@/lib/i18n/store";
 import { formatDate, formatDateTime } from "@/types";
+import { toDownloadUrl } from "@/lib/upload-url";
 import {
-  Search, Users, BookOpen, Award, ClipboardList, Inbox, FileText,
+  Search, Users, BookOpen, Award, ClipboardList, Inbox, Download,
   TrendingUp, CheckCircle2, Clock, GraduationCap, X,
 } from "lucide-react";
 
@@ -153,12 +154,12 @@ export function UniversityStudents() {
   return (
     <div className="space-y-5">
       {/* Header */}
-      <div className="relative overflow-hidden rounded-lg border border-primary/20 bg-gradient-to-br from-primary via-primary to-primary/85 p-5 text-primary-foreground shadow-sm">
+      <div className="hero-gradient relative overflow-hidden rounded-xl border border-primary/20 p-5 text-primary-foreground shadow-sm">
         <div
-          className="absolute inset-0 opacity-25"
+          className="pointer-events-none absolute inset-0 opacity-35"
           style={{
             backgroundImage:
-              "radial-gradient(circle at 15% 50%, rgba(120,151,134,0.45), transparent 55%), radial-gradient(circle at 85% 15%, rgba(252,252,250,0.14), transparent 45%), radial-gradient(circle at 70% 90%, rgba(67,134,106,0.35), transparent 50%)",
+              "radial-gradient(circle at 15% 50%, rgba(212,156,47,0.34), transparent 55%), radial-gradient(circle at 85% 15%, rgba(255,255,255,0.12), transparent 45%), radial-gradient(circle at 70% 90%, rgba(46,125,91,0.30), transparent 50%)",
           }}
         />
         <div className="relative flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -685,12 +686,11 @@ function SubmissionList({
                 </Badge>
               )}
               <a
-                href={s.fileUrl}
-                target="_blank"
-                rel="noopener noreferrer"
+                href={toDownloadUrl(s.fileUrl, s.assignmentTitle)}
+                download=""
                 className="text-[11px] text-accent hover:underline inline-flex items-center gap-1"
               >
-                <FileText className="h-3 w-3" /> Open
+                <Download className="h-3 w-3" /> Download
               </a>
             </div>
           </div>

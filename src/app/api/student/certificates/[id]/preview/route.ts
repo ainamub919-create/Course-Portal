@@ -44,12 +44,14 @@ export async function GET(
 
     const universityName = cert.universityName || cert.course.university?.name || null;
     const instructorName = liveInstructor?.name || cert.instructorName || null;
-    const rawSigUrl = liveInstructor?.signatureUrl || cert.instructorSignatureUrl || null;
 
-    const [appLogoDataUri, sigDataUri] = await Promise.all([
+    const [appLogoDataUri, liveSigDataUri] = await Promise.all([
       resolvePublicUploadAsDataUri(settings.logoUrl),
-      resolvePublicUploadAsDataUri(rawSigUrl),
+      resolvePublicUploadAsDataUri(liveInstructor?.signatureUrl),
     ]);
+    const sigDataUri =
+      liveSigDataUri ||
+      (await resolvePublicUploadAsDataUri(cert.instructorSignatureUrl));
 
     const issueDateStr = new Date(cert.issuedAt).toLocaleDateString("en-GB", {
       day: "2-digit",

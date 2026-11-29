@@ -12,7 +12,7 @@ import { useApiFetch, apiPost } from "@/hooks/use-api";
 import { toast } from "@/hooks/use-toast";
 import { formatDate, formatPrice, durationUnitLabel, type SubscriptionPlanPublic } from "@/types";
 import {
-  AlertTriangle, CheckCircle2, ArrowRight, Lock, ShieldCheck, LogOut, Sparkles,
+  AlertTriangle, CheckCircle2, ArrowRight, Lock, ShieldCheck, LogOut,
   CalendarDays,
 } from "lucide-react";
 import { useI18n } from "@/lib/i18n/store";
@@ -160,7 +160,7 @@ export function ExpiredScreen() {
           </div>
         ) : plans.length === 0 ? (
           <EmptyState
-            icon={<Sparkles className="h-5 w-5" />}
+            icon={<ShieldCheck className="h-5 w-5" />}
             title={t("subscription.noPlansAvailableShort")}
             description={t("subscription.checkBackSoon")}
           />

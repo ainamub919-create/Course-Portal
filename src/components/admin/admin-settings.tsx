@@ -16,7 +16,7 @@ import { useI18n } from "@/lib/i18n/store";
 import { toast } from "@/hooks/use-toast";
 import {
   Shield, Mail, Lock, BookOpen, Users, Award, CreditCard, ClipboardList,
-  Layers, Cpu, Database, Server, Save, Sparkles, Upload, Trash2, GraduationCap,
+  Layers, Cpu, Database, Server, Save, Upload, Trash2, GraduationCap,
 } from "lucide-react";
 
 interface OverviewData {
@@ -172,7 +172,7 @@ export function AdminSettings() {
       <Card className="border-border bg-card p-5 shadow-sm">
         <CardHeader className="p-0">
           <CardTitle className="font-heading text-base font-semibold flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-accent" /> App Branding (Name &amp; Logo)
+            <GraduationCap className="h-4 w-4 text-accent" /> App Branding (Name &amp; Logo)
           </CardTitle>
           <CardDescription className="mt-1">
             Customize the platform name and logo shown across all dashboards, login screens, navigation bars, browser title, and issued certificates.

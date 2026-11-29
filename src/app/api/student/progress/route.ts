@@ -123,7 +123,7 @@ export async function POST(req: Request) {
     let certificateIssued = false;
     let certificateId: string | null = null;
     const justCompletedTransition = isCompleted && !existing?.isCompleted;
-    if (justCompletedTransition) {
+    if (justCompletedTransition || (finalCompleted && clientCompleted === true)) {
       try {
         const result = await issueCertificateIfNeeded(user.id, video.courseId);
         certificateIssued = result.issued;
