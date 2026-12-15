@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import {
   requireStudent,
-  getStudentSubscription,
   handleAuthError,
   errorResponse,
 } from "@/lib/auth";
@@ -31,25 +30,13 @@ export async function POST(
     if (!assignment.isPublished)
       return errorResponse("Assignment unavailable", 403);
 
-    // (a) Course access
+    // (a) Course access (free or purchased)
     const access = await canStudentAccessCourse(user.id, assignment.courseId);
     if (!access.allowed) {
       return errorResponse(access.reason || "Not allowed", 403, "NO_ACCESS");
     }
 
-    // (b) Subscription active (required for PAID courses; FREE courses stay open)
-    if (assignment.course.accessType !== "FREE") {
-      const subscription = await getStudentSubscription(user.id);
-      if (!subscription || subscription.status !== "ACTIVE") {
-        return errorResponse(
-          "Subscription expired",
-          403,
-          "SUBSCRIPTION_EXPIRED"
-        );
-      }
-    }
-
-    // (c) Course completed (all videos)
+    // (b) Course completed (all videos)
     const completed = await isCourseCompletedByStudent(
       user.id,
       assignment.courseId

@@ -27,8 +27,7 @@ export async function GET(req: Request) {
 
     // If a courseId filter is supplied we MUST confirm the student can
     // access that course before returning any notes for it — otherwise the
-    // endpoint would leak metadata about courses the student has lost
-    // access to (e.g. after their subscription expired).
+    // endpoint would leak metadata about unpurchased courses.
     if (courseId) {
       const access = await canStudentAccessCourse(user.id, courseId);
       if (!access.allowed) {

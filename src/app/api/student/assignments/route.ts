@@ -2,9 +2,9 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import {
   requireStudent,
-  getStudentSubscription,
   handleAuthError,
 } from "@/lib/auth";
+import { evaluateCourseAvailability } from "@/lib/course-utils";
 
 export async function GET() {
   try {
@@ -12,7 +12,7 @@ export async function GET() {
 
     // ─── BATCH: Fetch ALL data in parallel ───
     const [
-      subscription,
+      purchases,
       assignments,
       allCourses,
       allVideoProgress,
@@ -21,12 +21,15 @@ export async function GET() {
       allPublishedVideos,
       studentCertificates,
     ] = await Promise.all([
-      getStudentSubscription(user.id),
+      db.coursePurchase.findMany({
+        where: { studentId: user.id },
+        select: { courseId: true },
+      }),
       db.assignment.findMany({
         where: { isPublished: true, course: { isPublished: true } },
         orderBy: { createdAt: "desc" },
         include: {
-          course: { select: { id: true, title: true, accessType: true } },
+          course: { select: { id: true, title: true, accessType: true, price: true } },
           submissions: {
             where: { studentId: user.id },
             select: {
@@ -37,10 +40,19 @@ export async function GET() {
           },
         },
       }),
-      // All courses with planAccess for access check
+      // All courses for access check
       db.course.findMany({
         where: { isPublished: true },
-        select: { id: true, accessType: true, planAccess: { select: { planId: true } } },
+        select: {
+          id: true,
+          accessType: true,
+          price: true,
+          isPublished: true,
+          availabilityMode: true,
+          startDate: true,
+          endDate: true,
+          enrollmentOpen: true,
+        },
       }),
       // ALL video progress
       db.videoProgress.findMany({
@@ -69,8 +81,7 @@ export async function GET() {
     ]);
 
     // ─── Build lookup maps ───
-    const isSubActive = subscription?.status === "ACTIVE";
-    const subPlanId = subscription?.planId;
+    const purchasedSet = new Set(purchases.map((p) => p.courseId));
     const certByCourse = new Map(studentCertificates.map((c) => [c.courseId, c]));
 
     const progressMap = new Map(allVideoProgress.map((p) => [p.videoId, p]));
@@ -82,12 +93,17 @@ export async function GET() {
       videosByCourse.get(v.courseId)!.push(v.id);
     }
 
-    // Access check map
+    // Access check map (respecting scheduling & enrollment locks)
     const accessibleCourseIds = new Set<string>();
     for (const c of allCourses) {
-      if (c.accessType === "FREE") accessibleCourseIds.add(c.id);
-      else if (isSubActive && subPlanId && c.planAccess.some((pa) => pa.planId === subPlanId))
+      const isFree = c.accessType === "FREE" || (c.price ?? 0) <= 0;
+      const courseVideoIds = videosByCourse.get(c.id) || [];
+      const hasProgress = courseVideoIds.some((vid) => progressMap.has(vid));
+      const isEnrolled = purchasedSet.has(c.id) || (isFree && hasProgress);
+      const availability = evaluateCourseAvailability(c, { isEnrolled });
+      if (availability.canAccessContent) {
         accessibleCourseIds.add(c.id);
+      }
     }
 
     // ─── Helper: compute completion inline ───
@@ -116,7 +132,7 @@ export async function GET() {
       .map((a) => {
         const stats = computeStats(a.course.id);
         const submission = a.submissions[0] || null;
-        const hasCourseAccess = a.course.accessType === "FREE" || isSubActive;
+        const hasCourseAccess = accessibleCourseIds.has(a.course.id);
         const cert = certByCourse.get(a.course.id) || null;
         return {
           id: a.id,
@@ -143,7 +159,7 @@ export async function GET() {
             issuedAt: cert.issuedAt,
           } : null,
           unlocked: hasCourseAccess && stats.allCompleted,
-          lockedReason: !hasCourseAccess ? "Subscription expired" : !stats.allCompleted ? "Complete all lessons first" : null,
+          lockedReason: !hasCourseAccess ? "Purchase course to unlock" : !stats.allCompleted ? "Complete all lessons first" : null,
           courseCompletion: {
             percent: stats.percent,
             completedVideos: stats.completedVideos,
@@ -155,9 +171,6 @@ export async function GET() {
 
     return NextResponse.json({
       assignments: result,
-      subscription: subscription
-        ? { status: subscription.status, planName: subscription.planName }
-        : null,
     });
   } catch (e) {
     const authErr = await handleAuthError(e);

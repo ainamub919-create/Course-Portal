@@ -9,15 +9,12 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { useApiFetch } from "@/hooks/use-api";
 import { useAppStore } from "@/stores/app-store";
 import { useI18n } from "@/lib/i18n/store";
-import { formatDateTime } from "@/types";
+import { formatDateTime, formatPrice } from "@/types";
 import {
-  Users, BookOpen, Award, CreditCard, FileText, ClipboardList,
+  Users, BookOpen, Award, DollarSign, FileText, ClipboardList,
   TrendingUp, ArrowRight, UserPlus, PlusCircle,
   CalendarDays, Video, Building2, RefreshCw, CheckCircle2,
 } from "lucide-react";
-import {
-  ResponsiveContainer,
-} from "recharts";
 import {
   DarkForestPerformanceChart,
   InteractiveDonutPanel,
@@ -28,8 +25,8 @@ interface OverviewData {
   totalCourses: number;
   totalFreeCourses: number;
   totalPaidCourses: number;
-  totalActiveSubscriptions: number;
-  totalExpiredSubscriptions: number;
+  totalCoursePurchases: number;
+  totalRevenue: number;
   totalAssignments: number;
   totalSubmittedAssignments: number;
   totalCertificatesIssued: number;
@@ -157,7 +154,7 @@ export function AdminOverview() {
       ) : data ? (
         <>
           {/* Primary stat cards — 6 KPI cards */}
-          <div className="grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-3 lg:grid-cols-6 stagger-children">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-3 xl:grid-cols-6 stagger-children">
             <PremiumStatCard
               icon={<BookOpen className="h-5 w-5" />}
               label={t("dashboard.totalCourses")}
@@ -169,7 +166,7 @@ export function AdminOverview() {
               icon={<Users className="h-5 w-5" />}
               label={t("dashboard.totalStudents")}
               value={data.totalStudents}
-              hint={`${data.totalActiveSubscriptions} ${t("common.active")}`}
+              hint={`${data.totalCoursePurchases} ${t("dashboard.totalSales")}`}
               tone="soft"
             />
             <PremiumStatCard
@@ -212,10 +209,10 @@ export function AdminOverview() {
               icon={<BookOpen className="h-4 w-4 text-primary" />}
             />
             <SummaryTile
-              label={t("common.subscriptionPlans")}
-              primary={`${data.totalActiveSubscriptions} ${t("common.active")}`}
-              secondary={`${data.totalExpiredSubscriptions} ${t("common.expired")}`}
-              icon={<CreditCard className="h-4 w-4 text-primary" />}
+              label={t("dashboard.grossRevenue")}
+              primary={formatPrice(data.totalRevenue || 0, "OMR")}
+              secondary={`${data.totalCoursePurchases} ${t("dashboard.totalSales")}`}
+              icon={<DollarSign className="h-4 w-4 text-primary" />}
             />
             <SummaryTile
               label={t("common.assignments")}
@@ -300,17 +297,17 @@ export function AdminOverview() {
           <div className="grid gap-4 lg:grid-cols-2">
             {/* Recent Students */}
             <Card className="card-elevated overflow-hidden border-border bg-card shadow-sm">
-              <div className="flex items-center justify-between border-b border-border p-5">
-                <div className="flex items-center gap-2.5">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border p-4 sm:p-5">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary shrink-0">
                     <Users className="h-4 w-4" />
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <h3 className="font-heading text-sm font-semibold text-foreground">{t("dashboard.recentStudents")}</h3>
                     <p className="text-xs text-muted-foreground">{t("dashboard.recentActivity")}</p>
                   </div>
                 </div>
-                <Button variant="ghost" size="sm" className="gap-1 text-xs text-muted-foreground hover:text-primary" onClick={() => navigate(["admin", "students"])}>
+                <Button variant="ghost" size="sm" className="gap-1 text-xs text-muted-foreground hover:text-primary shrink-0" onClick={() => navigate(["admin", "students"])}>
                   {t("common.viewAll")} <ArrowRight className="h-3 w-3 rtl-mirror" />
                 </Button>
               </div>
@@ -340,17 +337,17 @@ export function AdminOverview() {
 
             {/* Recent Submissions */}
             <Card className="card-elevated overflow-hidden border-border bg-card shadow-sm">
-              <div className="flex items-center justify-between border-b border-border p-5">
-                <div className="flex items-center gap-2.5">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-warning/15 text-warning">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border p-4 sm:p-5">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-warning/15 text-warning shrink-0">
                     <ClipboardList className="h-4 w-4" />
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <h3 className="font-heading text-sm font-semibold text-foreground">{t("dashboard.recentSubmissions")}</h3>
                     <p className="text-xs text-muted-foreground">{t("common.submissions")}</p>
                   </div>
                 </div>
-                <Button variant="ghost" size="sm" className="gap-1 text-xs text-muted-foreground hover:text-primary" onClick={() => navigate(["admin", "submissions"])}>
+                <Button variant="ghost" size="sm" className="gap-1 text-xs text-muted-foreground hover:text-primary shrink-0" onClick={() => navigate(["admin", "submissions"])}>
                   {t("common.viewAll")} <ArrowRight className="h-3 w-3 rtl-mirror" />
                 </Button>
               </div>
@@ -382,20 +379,16 @@ export function AdminOverview() {
           {/* Quick actions */}
           <Card className="card-elevated border-dashed border-border bg-card/50 shadow-sm">
             <CardContent className="p-5">
-              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                 <div>
-                  <div className="flex items-center gap-2">
-                    <h3 className="font-heading text-sm font-semibold text-foreground">{t("dashboard.quickActions")}</h3>
-                    <Badge variant="outline" className="text-[10px] uppercase tracking-wider text-muted-foreground">{t("dashboard.quickActions")}</Badge>
-                  </div>
+                  <h3 className="font-heading text-sm font-semibold text-foreground">{t("dashboard.quickActions")}</h3>
                   <p className="text-xs text-muted-foreground mt-0.5">{t("dashboard.snapshot")}</p>
                 </div>
-                <div className="flex flex-wrap gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:flex lg:flex-wrap gap-2 w-full lg:w-auto">
                   <QuickActionButton icon={<UserPlus className="h-4 w-4" />} label={t("dashboard.addStudent")} onClick={() => navigate(["admin", "students"], { action: "new" })} />
                   <QuickActionButton icon={<PlusCircle className="h-4 w-4" />} label={t("dashboard.createCourse")} onClick={() => navigate(["admin", "courses"], { action: "new" })} />
                   <QuickActionButton icon={<FileText className="h-4 w-4" />} label={t("dashboard.addMaterial")} onClick={() => navigate(["admin", "materials"], { action: "new" })} />
                   <QuickActionButton icon={<ClipboardList className="h-4 w-4" />} label={t("dashboard.createAssignment")} onClick={() => navigate(["admin", "assignments"], { action: "new" })} />
-                  <QuickActionButton icon={<CreditCard className="h-4 w-4" />} label={t("dashboard.createPlan")} onClick={() => navigate(["admin", "plans"], { action: "new" })} />
                 </div>
               </div>
             </CardContent>
@@ -418,19 +411,19 @@ function SummaryTile({
   secondary: string;
 }) {
   return (
-    <Card className="border-border bg-card p-3.5 shadow-sm">
-      <div className="flex items-center gap-3 min-w-0">
-        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-secondary text-primary shrink-0">
+    <Card className="h-full border-border bg-card p-3.5 shadow-sm">
+      <div className="flex items-start gap-2.5 sm:gap-3 min-w-0">
+        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-secondary text-primary shrink-0 mt-0.5">
           {icon}
         </div>
-        <div className="min-w-0">
-          <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground truncate">
+        <div className="min-w-0 flex-1">
+          <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground line-clamp-2 leading-snug">
             {label}
           </p>
-          <p className="font-heading text-sm font-semibold text-foreground tabular-nums truncate">
+          <p className="font-heading text-sm font-semibold text-foreground tabular-nums mt-0.5 leading-snug break-words">
             {primary}
           </p>
-          <p className="text-[11px] text-muted-foreground tabular-nums truncate">{secondary}</p>
+          <p className="text-[11px] text-muted-foreground tabular-nums line-clamp-2 leading-snug">{secondary}</p>
         </div>
       </div>
     </Card>
@@ -461,7 +454,7 @@ function PremiumStatCard({
   const borderClass = urgent ? "ring-1 ring-warning/30" : "";
 
   return (
-    <Card className={`group card-glow overflow-hidden border-border bg-card p-4 sm:p-5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${borderClass}`}>
+    <Card className={`h-full group card-glow overflow-hidden border-border bg-card p-4 sm:p-5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${borderClass}`}>
       <div className="flex flex-col gap-3 min-w-0">
         <div className={`flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-xl icon-gradient ${toneClasses[tone]} transition-transform duration-200 group-hover:scale-105 shrink-0`}>
           {icon}
@@ -470,8 +463,8 @@ function PremiumStatCard({
           <p className="animate-count font-heading text-xl sm:text-2xl lg:text-[28px] font-bold text-foreground leading-none tracking-tight tabular-nums">
             {value.toLocaleString()}
           </p>
-          <p className="mt-1.5 text-[13px] font-medium text-foreground/90 truncate">{label}</p>
-          {hint && <p className="mt-0.5 text-[11px] text-muted-foreground truncate">{hint}</p>}
+          <p className="mt-1.5 text-[13px] font-medium text-foreground/90 line-clamp-2 leading-snug">{label}</p>
+          {hint && <p className="mt-0.5 text-[11px] text-muted-foreground line-clamp-2 leading-snug">{hint}</p>}
         </div>
       </div>
     </Card>
@@ -480,7 +473,7 @@ function PremiumStatCard({
 
 function QuickActionButton({ icon, label, onClick }: { icon: React.ReactNode; label: string; onClick: () => void }) {
   return (
-    <Button variant="outline" size="sm" className="h-9 gap-2 border-border bg-card transition-all duration-200 hover:border-primary/40 hover:bg-secondary/60 hover:text-primary" onClick={onClick}>
+    <Button variant="outline" size="sm" className="h-9 w-full lg:w-auto justify-start gap-2 border-border bg-card transition-all duration-200 hover:border-primary/40 hover:bg-secondary/60 hover:text-primary" onClick={onClick}>
       <span className="text-primary">{icon}</span>
       {label}
     </Button>
@@ -490,7 +483,7 @@ function QuickActionButton({ icon, label, onClick }: { icon: React.ReactNode; la
 function OverviewSkeleton() {
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-3 lg:grid-cols-6 stagger-children">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-3 xl:grid-cols-6 stagger-children">
         {Array.from({ length: 6 }).map((_, i) => (
           <Card key={i} className="p-5">
             <Skeleton className="h-10 w-10 rounded-lg mb-3" />

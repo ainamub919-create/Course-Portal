@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useAppStore } from "@/stores/app-store";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -9,14 +9,14 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/shared/empty-state";
 import { CourseThumbnail } from "@/components/shared/course-thumbnail";
-import { UniversityBadge, UniversityLogo, type UniversityRef } from "@/components/shared/university-badge";
+import { UniversityBadge, type UniversityRef } from "@/components/shared/university-badge";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { useApiFetch } from "@/hooks/use-api";
-import { BookOpen, Video, ShieldCheck, Search, Lock, SlidersHorizontal, X, Building2, ArrowRight } from "lucide-react";
+import { BookOpen, Video, Search, Lock, SlidersHorizontal, X, Building2, ArrowRight } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { CoursePublic } from "@/types";
+import { formatPrice, type CoursePublic } from "@/types";
 import { useI18n } from "@/lib/i18n/store";
 
 interface CoursesResponse {
@@ -27,13 +27,24 @@ interface CoursesResponse {
 export function CoursesPage() {
   const { t } = useI18n();
   const navigate = useAppStore((s) => s.navigate);
+  const routeQuery = useAppStore((s) => s.query);
   const { data, loading } = useApiFetch<CoursesResponse>("/api/public/courses");
   const [q, setQ] = useState("");
-  const [category, setCategory] = useState("");
-  const [universityFilter, setUniversityFilter] = useState<string>("all");
+  const [category, setCategory] = useState(routeQuery.category || "");
+  const [universityFilter, setUniversityFilter] = useState<string>(routeQuery.university || "all");
+  const [accessFilter, setAccessFilter] = useState<"all" | "FREE" | "PAID">("all");
 
-  const courses = data?.courses || [];
-  const universities = data?.universities || [];
+  useEffect(() => {
+    if (routeQuery.university !== undefined) {
+      setUniversityFilter(routeQuery.university || "all");
+    }
+    if (routeQuery.category !== undefined) {
+      setCategory(routeQuery.category || "");
+    }
+  }, [routeQuery.university, routeQuery.category]);
+
+  const courses = useMemo(() => data?.courses || [], [data?.courses]);
+  const universities = useMemo(() => data?.universities || [], [data?.universities]);
 
   const categories = useMemo(
     () => Array.from(new Set(courses.map((c) => c.category).filter(Boolean))) as string[],
@@ -43,6 +54,7 @@ export function CoursesPage() {
   const filtered = useMemo(() => {
     return courses.filter((c) => {
       if (category && c.category !== category) return false;
+      if (accessFilter !== "all" && c.accessType !== accessFilter) return false;
       if (universityFilter !== "all") {
         if (!c.university || c.university.id !== universityFilter) return false;
       }
@@ -50,7 +62,7 @@ export function CoursesPage() {
         return false;
       return true;
     });
-  }, [courses, q, category, universityFilter]);
+  }, [courses, q, category, accessFilter, universityFilter]);
 
   const activeUniversity = useMemo(() => {
     if (universityFilter === "all") return null;
@@ -64,10 +76,12 @@ export function CoursesPage() {
   function clearAll() {
     setQ("");
     setCategory("");
+    setAccessFilter("all");
     setUniversityFilter("all");
   }
 
-  const hasActiveFilters = q !== "" || category !== "" || universityFilter !== "all";
+  const hasActiveFilters =
+    q !== "" || category !== "" || accessFilter !== "all" || universityFilter !== "all";
 
   return (
     <div className="mx-auto max-w-7xl px-4 md:px-6 lg:px-8 py-12 md:py-16">
@@ -81,69 +95,6 @@ export function CoursesPage() {
           {t("courses.browseCatalogDesc")}
         </p>
       </div>
-
-      {/* Explore by University */}
-      {universities.length > 0 && (
-        <div className="mb-8">
-          <div className="mb-3 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-soft-sage text-accent">
-                <Building2 className="h-4 w-4" />
-              </span>
-              <h2 className="font-heading text-base font-semibold tracking-tight text-foreground">
-                {t("courses.exploreByUniversity")}
-              </h2>
-            </div>
-            {activeUniversity && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={clearUniversityFilter}
-                className="h-8 gap-1 text-muted-foreground hover:bg-soft-sage/60"
-              >
-                <X className="h-3.5 w-3.5" /> {t("courses.clear")}
-              </Button>
-            )}
-          </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-            {universities.map((u) => {
-              const isActive = universityFilter === u.id;
-              return (
-                <button
-                  key={u.id}
-                  onClick={() => setUniversityFilter(isActive ? "all" : u.id)}
-                  className={cn(
-                    "group flex min-h-[56px] items-center gap-3 rounded-lg border bg-card p-3 text-start shadow-sm transition-all duration-200 hover:shadow-md hover:-translate-y-0.5",
-                    isActive
-                      ? "border-primary ring-1 ring-primary/25"
-                      : "border-border hover:border-accent/40"
-                  )}
-                  aria-pressed={isActive}
-                >
-                  <UniversityLogo
-                    src={u.logo}
-                    alt={`${u.name} logo`}
-                    className="h-9 w-9 shrink-0 rounded-lg object-cover bg-white ring-1 ring-border"
-                    fallback={
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground ring-1 ring-primary/30">
-                        <Building2 className="h-4 w-4" />
-                      </span>
-                    }
-                  />
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium text-foreground line-clamp-1 group-hover:text-primary transition-colors">
-                      {u.name}
-                    </p>
-                    <p className="text-xs text-muted-foreground mt-0.5">
-                      {isActive ? t("courses.filtering") : t("courses.viewCourses")}
-                    </p>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
 
       {/* Active university banner */}
       {activeUniversity && (
@@ -186,35 +137,55 @@ export function CoursesPage() {
       )}
 
       {/* Filters */}
-      <div className="mb-6 flex flex-col gap-3 rounded-lg border border-border bg-card p-4 md:flex-row md:items-center md:gap-4 shadow-sm">
-        <div className="relative flex-1">
-          <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder={t("courses.searchPlaceholder")}
-            className="h-11 sm:h-9 ps-9"
-          />
+      <div id="catalog-filters" className="mb-6 space-y-3 rounded-xl border border-border bg-card p-4 shadow-sm">
+        <div className="flex flex-col gap-3 md:flex-row md:items-center">
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder={t("courses.searchPlaceholder")}
+              className="h-11 sm:h-9 ps-9"
+            />
+          </div>
+          {universities.length > 0 && (
+            <Select value={universityFilter} onValueChange={setUniversityFilter}>
+              <SelectTrigger className="md:w-56 w-full h-10 sm:h-9" aria-label={t("courses.filterByUniversity")}>
+                <Building2 className="h-3.5 w-3.5 text-muted-foreground me-1.5 shrink-0" />
+                <SelectValue placeholder={t("common.allUniversities")} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">{t("common.allUniversities")}</SelectItem>
+                {universities.map((u) => (
+                  <SelectItem key={u.id} value={u.id}>
+                    {u.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+          <div className="flex items-center gap-1.5">
+            {(["all", "FREE", "PAID"] as const).map((type) => (
+              <Button
+                key={type}
+                variant={accessFilter === type ? "default" : "outline"}
+                size="sm"
+                onClick={() => setAccessFilter(type)}
+                className={cn(
+                  "h-9 shrink-0",
+                  accessFilter === type
+                    ? "bg-primary text-primary-foreground hover:bg-primary/90"
+                    : "border-border bg-card hover:bg-soft-sage"
+                )}
+              >
+                {type === "all" ? t("common.all") : type === "FREE" ? t("common.free") : t("common.paid")}
+              </Button>
+            ))}
+          </div>
         </div>
-        {universities.length > 0 && (
-          <Select value={universityFilter} onValueChange={setUniversityFilter}>
-            <SelectTrigger className="md:w-52 w-full h-9" aria-label={t("courses.filterByUniversity")}>
-              <Building2 className="h-3.5 w-3.5 text-muted-foreground mr-1.5" />
-              <SelectValue placeholder={t("common.allUniversities")} />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">{t("common.allUniversities")}</SelectItem>
-              {universities.map((u) => (
-                <SelectItem key={u.id} value={u.id}>
-                  {u.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        )}
         {categories.length > 0 && (
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 md:pb-0">
-            <span className="hidden items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-muted-foreground md:inline-flex">
+          <div className="flex flex-wrap items-center gap-2 border-t border-border/70 pt-3">
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-muted-foreground me-1">
               <SlidersHorizontal className="h-3.5 w-3.5" /> {t("courses.filter")}
             </span>
             <Button
@@ -226,7 +197,7 @@ export function CoursesPage() {
                 category === "" ? "bg-primary text-primary-foreground hover:bg-primary/90" : "border-border bg-card hover:bg-soft-sage"
               )}
             >
-              {t("common.all")}
+              {t("common.allCategories")}
             </Button>
             {categories.map((cat) => (
               <Button
@@ -307,14 +278,26 @@ export function CoursesPage() {
                   firstVideoSource={(c as any).firstVideoSource}
                   alt={c.title}
                   className="h-full w-full"
-                  showPlayOverlay
+                  showPlayOverlay={c.canEnroll !== false}
                 />
+                {c.statusTag && c.statusTag !== "OPEN" && (
+                  <div className="absolute top-2.5 end-2.5">
+                    <Badge className="bg-black/75 text-white border-white/15 backdrop-blur-sm gap-1">
+                      <Lock className="h-3 w-3 text-[#E5B349]" />
+                      {c.statusTag === "UPCOMING"
+                        ? "Upcoming"
+                        : c.statusTag === "ENDED"
+                        ? "Ended"
+                        : "Enrollment Closed"}
+                    </Badge>
+                  </div>
+                )}
               </div>
               <CardContent className="space-y-2.5 p-5">
                 <div className="space-y-2">
                   <div className="flex items-center gap-2 text-xs text-muted-foreground">
                     <span className={c.accessType === "FREE" ? "font-semibold text-success" : "font-semibold text-accent"}>
-                      {c.accessType === "FREE" ? t("common.free") : t("common.paid")}
+                      {c.accessType === "FREE" ? t("common.free") : formatPrice(c.price, c.currency)}
                     </span>
                     {c.category && (
                       <>
@@ -326,8 +309,14 @@ export function CoursesPage() {
                       <>
                         <span aria-hidden="true">·</span>
                         <span className="inline-flex items-center gap-1">
-                          <Lock className="h-3 w-3" /> {t("courses.subscription")}
+                          <Lock className="h-3 w-3" /> {t("common.paid")}
                         </span>
+                      </>
+                    )}
+                    {c.lockReason && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span className="truncate text-warning font-medium">{c.lockReason}</span>
                       </>
                     )}
                   </div>
@@ -348,11 +337,6 @@ export function CoursesPage() {
                   <span className="flex items-center gap-1.5">
                     <Video className="h-3.5 w-3.5" /> {c.videosCount} {t("courses.lessons")}
                   </span>
-                  {c.accessType === "PAID" && c.planNames.length > 0 && (
-                    <span className="flex items-center gap-1.5 truncate text-accent">
-                      <ShieldCheck className="h-3.5 w-3.5" /> {c.planNames.join(", ")}
-                    </span>
-                  )}
                 </div>
               </CardContent>
             </Card>

@@ -14,9 +14,11 @@ import { useApiFetch, apiPost } from "@/hooks/use-api";
 import { useAppStore } from "@/stores/app-store";
 import { useI18n } from "@/lib/i18n/store";
 import { toast } from "@/hooks/use-toast";
+import { SafeImage } from "@/components/shared/safe-image";
+import { formatPrice } from "@/types";
 import {
-  Shield, Mail, Lock, BookOpen, Users, Award, CreditCard, ClipboardList,
-  Layers, Cpu, Database, Server, Save, Upload, Trash2, GraduationCap,
+  Shield, Mail, Lock, BookOpen, Users, Award, DollarSign, ClipboardList,
+  Layers, Cpu, Database, Server, Save, Upload, Trash2, GraduationCap, ShoppingBag,
 } from "lucide-react";
 
 interface OverviewData {
@@ -24,8 +26,8 @@ interface OverviewData {
   totalCourses: number;
   totalFreeCourses: number;
   totalPaidCourses: number;
-  totalActiveSubscriptions: number;
-  totalExpiredSubscriptions: number;
+  totalCoursePurchases: number;
+  totalRevenue: number;
   totalAssignments: number;
   totalSubmittedAssignments: number;
   totalCertificatesIssued: number;
@@ -196,16 +198,12 @@ export function AdminSettings() {
 
             <div className="flex items-center gap-3">
               <div className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-xl border border-border bg-muted/40 shrink-0">
-                {logoPreview ? (
-                  <img
-                    key="admin-branding-preview"
-                    src={logoPreview}
-                    alt={appName || "App logo"}
-                    className="h-full w-full object-contain bg-card p-1"
-                  />
-                ) : (
-                  <GraduationCap key="admin-branding-icon" className="h-6 w-6 text-primary" />
-                )}
+                <SafeImage
+                  src={logoPreview}
+                  alt={appName || "App logo"}
+                  className="h-full w-full object-contain bg-card p-1"
+                  fallback={<GraduationCap key="admin-branding-icon" className="h-6 w-6 text-primary" />}
+                />
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <Label
@@ -253,11 +251,11 @@ export function AdminSettings() {
         </CardContent>
       </Card>
 
-      {/* Platform Information */}
+      {/* Platform Metrics */}
       <Card className="border-border bg-card p-5 shadow-sm">
         <CardHeader className="p-0">
-          <CardTitle className="font-heading text-base font-semibold">{t("admin.platformInfo")}</CardTitle>
-          <CardDescription className="mt-1">{t("admin.platformInfo")}</CardDescription>
+          <CardTitle className="font-heading text-base font-semibold">Platform Metrics</CardTitle>
+          <CardDescription className="mt-1">Live totals across the platform</CardDescription>
         </CardHeader>
         <CardContent className="p-0 mt-4">
           {loading ? (
@@ -272,8 +270,8 @@ export function AdminSettings() {
               <StatBox icon={<BookOpen className="h-4 w-4" />} label={t("common.courses")} value={data?.totalCourses ?? 0} />
               <StatBox icon={<Layers className="h-4 w-4" />} label={t("common.free")} value={data?.totalFreeCourses ?? 0} />
               <StatBox icon={<Layers className="h-4 w-4" />} label={t("common.paid")} value={data?.totalPaidCourses ?? 0} />
-              <StatBox icon={<CreditCard className="h-4 w-4" />} label={t("common.active")} value={data?.totalActiveSubscriptions ?? 0} />
-              <StatBox icon={<CreditCard className="h-4 w-4" />} label={t("common.expired")} value={data?.totalExpiredSubscriptions ?? 0} />
+              <StatBox icon={<ShoppingBag className="h-4 w-4" />} label={t("dashboard.totalSales")} value={data?.totalCoursePurchases ?? 0} />
+              <StatBox icon={<DollarSign className="h-4 w-4" />} label={t("dashboard.grossRevenue")} value={formatPrice(data?.totalRevenue ?? 0, "OMR")} />
               <StatBox icon={<ClipboardList className="h-4 w-4" />} label={t("common.assignments")} value={data?.totalAssignments ?? 0} />
               <StatBox icon={<Award className="h-4 w-4" />} label={t("common.certificateManagement")} value={data?.totalCertificatesIssued ?? 0} />
             </div>
@@ -357,17 +355,17 @@ export function AdminSettings() {
         </CardContent>
       </Card>
 
-      {/* Platform Information */}
+      {/* System Architecture */}
       <Card className="border-border bg-card p-5 shadow-sm">
         <CardHeader className="p-0">
-          <CardTitle className="font-heading text-base font-semibold">{t("admin.platformInfo")}</CardTitle>
-          <CardDescription className="mt-1">{t("admin.platformInfo")}</CardDescription>
+          <CardTitle className="font-heading text-base font-semibold">System Architecture</CardTitle>
+          <CardDescription className="mt-1">Runtime stack and persistence configuration</CardDescription>
         </CardHeader>
         <CardContent className="p-0 mt-4">
           <ul className="space-y-2.5 text-sm">
             <InfoRow icon={<Cpu className="h-4 w-4" />} label="Framework" value="Next.js 16 (App Router)" />
             <InfoRow icon={<Server className="h-4 w-4" />} label="Language" value="TypeScript 5" />
-            <InfoRow icon={<Database className="h-4 w-4" />} label="Database" value="SQLite via Prisma ORM" />
+            <InfoRow icon={<Database className="h-4 w-4" />} label="Database" value="PostgreSQL via Prisma ORM (with in-memory fallback)" />
             <InfoRow icon={<Layers className="h-4 w-4" />} label="UI Components" value="shadcn/ui (New York) + Tailwind CSS 4" />
             <InfoRow icon={<Shield className="h-4 w-4" />} label="Auth" value="Cookie-based HMAC session tokens (PBKDF2 password hashing)" />
           </ul>
@@ -381,15 +379,15 @@ export function AdminSettings() {
   );
 }
 
-function StatBox({ icon, label, value }: { icon: React.ReactNode; label: string; value: number }) {
+function StatBox({ icon, label, value }: { icon: React.ReactNode; label: string; value: number | string }) {
   return (
     <div className="rounded-xl border border-border bg-card p-3 flex items-center gap-3 shadow-sm transition-shadow hover:shadow-md">
       <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent/10 text-accent shrink-0">
         {icon}
       </div>
       <div className="min-w-0">
-        <p className="font-heading text-xl font-bold text-foreground leading-none">
-          {value.toLocaleString()}
+        <p className="font-heading text-xl font-bold text-foreground leading-none tabular-nums truncate">
+          {typeof value === "number" ? value.toLocaleString() : value}
         </p>
         <p className="text-[11px] uppercase tracking-wider text-muted-foreground mt-1 truncate">{label}</p>
       </div>

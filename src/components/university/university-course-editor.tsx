@@ -50,7 +50,7 @@ import { useAppStore } from "@/stores/app-store";
 import { useI18n } from "@/lib/i18n/store";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
-import { formatDate, formatDateTime, type SubscriptionPlanPublic } from "@/types";
+import { formatDate, formatDateTime, formatPrice } from "@/types";
 import { toDownloadUrl, isLocalUploadUrl } from "@/lib/upload-url";
 import {
   ArrowLeft, Plus, Pencil, Trash2, Video as VideoIcon,
@@ -59,6 +59,8 @@ import {
   ListChecks, Check, Clock, PlusCircle, X, HelpCircle,
 } from "lucide-react";
 
+const PRESET_PRICES = [10, 25, 50, 100];
+
 interface CourseDetail {
   id: string;
   title: string;
@@ -66,6 +68,8 @@ interface CourseDetail {
   thumbnail: string | null;
   category: string | null;
   accessType: "FREE" | "PAID";
+  price: number;
+  currency: string;
   isPublished: boolean;
   createdAt: string;
   updatedAt: string;
@@ -73,7 +77,6 @@ interface CourseDetail {
   materials: MaterialRow[];
   assignments: AssignmentRow[];
   certificateTemplate: CertTemplate | null;
-  planAccess: { id: string; planId: string; planName: string }[];
 }
 
 interface TopicRow {
@@ -143,10 +146,6 @@ interface CertTemplate {
   layout: "CLASSIC" | "MODERN" | "MINIMAL";
 }
 
-interface PlansResponse {
-  plans: SubscriptionPlanPublic[];
-}
-
 export function UniversityCourseEditor({
   courseId,
   onBack,
@@ -177,9 +176,6 @@ export function UniversityCourseEditor({
 
   const { data, loading, error, refetch } = useApiFetch<{ course: CourseDetail }>(
     `/api/university/courses/${courseId}`
-  );
-  const { data: plansData } = useApiFetch<PlansResponse>(
-    isInstructor ? null : "/api/public/plans"
   );
 
   const course = data?.course;
@@ -218,7 +214,9 @@ export function UniversityCourseEditor({
                   {course?.accessType === "FREE" ? (
                     <Badge className="bg-success/15 text-success">{t("common.free")}</Badge>
                   ) : (
-                    <Badge className="bg-primary text-primary-foreground">{t("common.paid")}</Badge>
+                    <Badge className="bg-primary text-primary-foreground">
+                      {formatPrice(course?.price ?? 0, course?.currency || "OMR")}
+                    </Badge>
                   )}
                   {course?.isPublished ? (
                     <Badge className="bg-success/15 text-success gap-1">
@@ -243,7 +241,7 @@ export function UniversityCourseEditor({
             size="sm"
             disabled
             className="h-9 text-muted-foreground"
-            title="Student preview is not available in university view"
+            title="Student preview is not available in institute view"
           >
             <Eye className="h-4 w-4" /> Open in student view
           </Button>
@@ -255,7 +253,12 @@ export function UniversityCourseEditor({
           icon={<BookOpen className="h-5 w-5" />}
           title="Couldn't load course"
           description={error}
-          action={<Button variant="outline" onClick={onBack}>Back to courses</Button>}
+          action={
+            <div className="flex items-center gap-2">
+              <Button variant="outline" onClick={onBack}>Back to courses</Button>
+              <Button variant="outline" onClick={() => refetch()}>{t("common.retry")}</Button>
+            </div>
+          }
         />
       ) : loading || !course ? (
         <Skeleton className="h-96 w-full" />
@@ -316,7 +319,6 @@ export function UniversityCourseEditor({
             <TabsContent value="settings" className="mt-4">
               <SettingsTab
                 course={course}
-                plans={plansData?.plans || []}
                 onRefresh={refetch}
                 onDeleted={() => navigate(["university", "courses"])}
               />
@@ -1794,7 +1796,7 @@ function CertificateTab({ course, onRefresh }: { course: CourseDetail; onRefresh
     .replace(/\{\{studentName\}\}/g, "Aisha Khalid")
     .replace(/\{\{courseName\}\}/g, course.title)
     .replace(/\{\{issueDate\}\}/g, formatDate(new Date()))
-    .replace(/\{\{certificateNumber\}\}/g, "UNI-SAMPLE-001")
+    .replace(/\{\{certificateNumber\}\}/g, "INST-SAMPLE-001")
     .replace(/\{\{organizationName\}\}/g, organizationName);
 
   return (
@@ -1936,7 +1938,7 @@ function CertificateTab({ course, onRefresh }: { course: CourseDetail; onRefresh
               layout={layout}
               studentName="Aisha Khalid"
               courseTitle={course.title}
-              certNumber="UNI-SAMPLE-001"
+              certNumber="INST-SAMPLE-001"
               issueDate={formatDate(new Date())}
             />
           </CardContent>
@@ -2024,12 +2026,10 @@ function CertificatePreview({
 // ============= SETTINGS TAB =============
 function SettingsTab({
   course,
-  plans,
   onRefresh,
   onDeleted,
 }: {
   course: CourseDetail;
-  plans: SubscriptionPlanPublic[];
   onRefresh: () => void;
   onDeleted: () => void;
 }) {
@@ -2039,8 +2039,11 @@ function SettingsTab({
   const [description, setDescription] = useState(course.description || "");
   const [category, setCategory] = useState(course.category || "");
   const [accessType, setAccessType] = useState<"FREE" | "PAID">(course.accessType);
+  const [price, setPrice] = useState(
+    course.accessType === "PAID" && course.price > 0 ? String(course.price) : ""
+  );
+  const [currency] = useState(course.currency || "OMR");
   const [isPublished, setIsPublished] = useState(course.isPublished);
-  const [planIds, setPlanIds] = useState<string[]>(course.planAccess.map((p) => p.planId));
   const [saving, setSaving] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
 
@@ -2049,23 +2052,25 @@ function SettingsTab({
     setDescription(course.description || "");
     setCategory(course.category || "");
     setAccessType(course.accessType);
+    setPrice(course.accessType === "PAID" && course.price > 0 ? String(course.price) : "");
     setIsPublished(course.isPublished);
-    setPlanIds(course.planAccess.map((p) => p.planId));
   }, [course]);
-
-  function togglePlan(id: string) {
-    setPlanIds((cur) => (cur.includes(id) ? cur.filter((p) => p !== id) : [...cur, id]));
-  }
 
   async function save() {
     if (!title.trim()) {
       toast({ title: "Title required", variant: "destructive" });
       return;
     }
-    if (accessType === "PAID" && planIds.length === 0) {
-      toast({ title: "Select at least one plan", variant: "destructive" });
+    const parsedPrice = Number(price);
+    if (accessType === "PAID" && (!Number.isFinite(parsedPrice) || parsedPrice <= 0)) {
+      toast({
+        title: "Valid price required",
+        description: "Select a preset price or enter a custom price greater than 0.",
+        variant: "destructive",
+      });
       return;
     }
+    const finalPrice = accessType === "FREE" ? 0 : Math.round(parsedPrice * 100) / 100;
     setSaving(true);
     try {
       await apiPost(
@@ -2075,8 +2080,9 @@ function SettingsTab({
           description: description.trim() || null,
           category: category.trim() || null,
           accessType,
+          price: finalPrice,
+          currency,
           isPublished,
-          planIds,
         },
         { method: "PUT" }
       );
@@ -2105,7 +2111,7 @@ function SettingsTab({
         <CardHeader className="p-0">
           <CardTitle className="font-heading text-base font-semibold">Course Details</CardTitle>
           <CardDescription className="mt-1">
-            Update the basic information about this course.
+            Update the basic information and pricing for this course.
           </CardDescription>
         </CardHeader>
         <CardContent className="p-0 space-y-3">
@@ -2145,10 +2151,15 @@ function SettingsTab({
               />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs font-medium text-muted-foreground">Access Type</Label>
+              <Label className="text-xs font-medium text-muted-foreground">Course Pricing</Label>
               <Select
                 value={accessType}
-                onValueChange={(v) => setAccessType(v as "FREE" | "PAID")}
+                onValueChange={(v) => {
+                  const next = v as "FREE" | "PAID";
+                  setAccessType(next);
+                  if (next === "FREE") setPrice("0");
+                  else if (!price || Number(price) <= 0) setPrice("25");
+                }}
               >
                 <SelectTrigger className="w-full h-9 rounded-lg">
                   <SelectValue />
@@ -2162,30 +2173,38 @@ function SettingsTab({
           </div>
 
           {accessType === "PAID" && (
-            <div className="space-y-2 rounded-lg border border-border p-3 bg-muted/30">
+            <div className="space-y-2.5 rounded-lg border border-border p-3 bg-muted/30">
               <Label className="text-[11px] uppercase tracking-wider text-muted-foreground">
-                Required Plans
+                Select Preset or Enter Price ({currency})
               </Label>
-              {plans.length === 0 ? (
-                <p className="text-xs text-destructive">
-                  No subscription plans exist. Contact the platform admin to create one.
-                </p>
-              ) : (
-                <div className="space-y-2 max-h-32 overflow-y-auto scrollbar-thin">
-                  {plans.map((p) => (
-                    <label
-                      key={p.id}
-                      className="flex items-center gap-2 cursor-pointer rounded-md p-1.5 transition-colors hover:bg-background"
-                    >
-                      <Checkbox
-                        checked={planIds.includes(p.id)}
-                        onCheckedChange={() => togglePlan(p.id)}
-                      />
-                      <span className="text-sm text-foreground">{p.name}</span>
-                    </label>
-                  ))}
-                </div>
-              )}
+              <div className="flex flex-wrap gap-1.5">
+                {PRESET_PRICES.map((preset) => (
+                  <Button
+                    key={preset}
+                    type="button"
+                    size="sm"
+                    variant={Number(price) === preset ? "default" : "outline"}
+                    className="h-7 px-2.5 text-xs"
+                    onClick={() => setPrice(String(preset))}
+                  >
+                    {preset} {currency}
+                  </Button>
+                ))}
+              </div>
+              <div className="flex items-center gap-2">
+                <Input
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  value={price}
+                  onChange={(e) => setPrice(e.target.value)}
+                  placeholder="Enter custom price e.g. 25"
+                  className="h-9 rounded-lg flex-1"
+                />
+                <Badge variant="outline" className="h-9 px-3 text-xs font-semibold shrink-0">
+                  {currency}
+                </Badge>
+              </div>
             </div>
           )}
 

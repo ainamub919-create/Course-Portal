@@ -132,7 +132,7 @@ export function StudentProfile() {
                 </Avatar>
                 <label
                   htmlFor="photo-upload"
-                  className="absolute bottom-0 right-0 flex h-8 w-8 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg cursor-pointer hover:bg-primary/90 transition-colors ring-2 ring-card"
+                  className="absolute bottom-0 end-0 flex h-8 w-8 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg cursor-pointer hover:bg-primary/90 transition-colors ring-2 ring-card"
                   aria-label={t("profile.changeProfilePhoto")}
                 >
                   <Camera className="h-4 w-4" />
@@ -244,13 +244,13 @@ export function StudentProfile() {
             <div className="space-y-2">
               <Label htmlFor="currentPassword" className="text-sm font-medium">{t("profile.currentPassword")}</Label>
               <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Lock className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
                   id="currentPassword"
                   type="password"
                   value={currentPassword}
                   onChange={(e) => setCurrentPassword(e.target.value)}
-                  className="pl-9 h-10"
+                  className="ps-9 h-10"
                   placeholder={t("auth.passwordPlaceholder")}
                   autoComplete="current-password"
                 />
@@ -260,13 +260,13 @@ export function StudentProfile() {
             <div className="space-y-2">
               <Label htmlFor="newPassword" className="text-sm font-medium">{t("profile.newPassword")}</Label>
               <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Lock className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
                   id="newPassword"
                   type="password"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  className="pl-9 h-10"
+                  className="ps-9 h-10"
                   placeholder={t("auth.atLeast6Chars")}
                   autoComplete="new-password"
                 />
@@ -275,13 +275,13 @@ export function StudentProfile() {
             <div className="space-y-2">
               <Label htmlFor="confirmPassword" className="text-sm font-medium">{t("profile.confirmNewPassword")}</Label>
               <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Lock className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
                   id="confirmPassword"
                   type="password"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="pl-9 h-10"
+                  className="ps-9 h-10"
                   placeholder={t("profile.reenterNewPassword")}
                   autoComplete="new-password"
                 />
@@ -299,12 +299,12 @@ export function StudentProfile() {
 
 function InfoRow({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
   return (
-    <div className="flex items-center justify-between gap-3 text-sm">
-      <span className="flex items-center gap-2 text-muted-foreground">
-        <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-accent/10 text-accent">{icon}</span>
+    <div className="flex items-center justify-between gap-3 text-sm min-w-0">
+      <span className="flex items-center gap-2 text-muted-foreground shrink-0">
+        <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-accent/10 text-accent shrink-0">{icon}</span>
         {label}
       </span>
-      <span className="font-medium text-foreground truncate">{value}</span>
+      <span className="font-medium text-foreground truncate min-w-0">{value}</span>
     </div>
   );
 }

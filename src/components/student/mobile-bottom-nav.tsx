@@ -44,19 +44,16 @@ export function MobileBottomNav() {
     {
       id: "courses",
       icon: BookOpen,
-      label: t("nav.myCourses"),
+      label: t("nav.allCourses"),
       segments: ["student", "courses"],
       section: "courses",
     },
     {
-      id: "learning",
+      id: "accessed",
       icon: GraduationCap,
-      label: t("nav.myLearning"),
-      // No dedicated "learning list" route yet — tapping takes the user to
-      // their course catalogue, but the tab is only highlighted when they
-      // are actually inside a course learning session (/student/learn/:id).
-      segments: ["student", "courses"],
-      section: "learn",
+      label: t("nav.accessedCourses"),
+      segments: ["student", "accessed"],
+      section: "accessed",
     },
     {
       id: "notifications",

@@ -30,7 +30,13 @@ export async function getPlatformSettings(): Promise<PlatformBranding> {
         try {
           await fs.access(resolved);
         } catch {
-          logoUrl = null;
+          const stored = await db.storedFile.findUnique({
+            where: { pathKey: rel },
+            select: { id: true },
+          });
+          if (!stored) {
+            logoUrl = null;
+          }
         }
       }
     }
@@ -72,12 +78,27 @@ export async function resolvePublicUploadAsDataUri(
     return null;
   }
 
+  const ext = path.extname(resolved).toLowerCase();
+  const mime = MIME_BY_EXT[ext] || "image/png";
+
   try {
     const buf = await fs.readFile(resolved);
-    const ext = path.extname(resolved).toLowerCase();
-    const mime = MIME_BY_EXT[ext] || "image/png";
     return `data:${mime};base64,${buf.toString("base64")}`;
   } catch {
-    return null;
+    try {
+      const stored = await db.storedFile.findUnique({
+        where: { pathKey: rel },
+        select: { data: true, mimeType: true },
+      });
+      if (!stored) return null;
+      const buf = Buffer.from(stored.data);
+      const resolvedMime =
+        stored.mimeType && stored.mimeType !== "application/octet-stream"
+          ? stored.mimeType
+          : mime;
+      return `data:${resolvedMime};base64,${buf.toString("base64")}`;
+    } catch {
+      return null;
+    }
   }
 }

@@ -10,7 +10,6 @@ import { AdminCourseEditor } from "./admin-course-editor";
 import { AdminMaterials } from "./admin-materials";
 import { AdminAssignments } from "./admin-assignments";
 import { AdminSubmissions } from "./admin-submissions";
-import { AdminPlans } from "./admin-plans";
 import { AdminCertificates } from "./admin-certificates";
 import { AdminSettings } from "./admin-settings";
 import { AdminLearningResources } from "./admin-learning-resources";
@@ -66,9 +65,6 @@ export function AdminDashboard() {
       case "submissions":
         content = <AdminSubmissions />;
         break;
-      case "plans":
-        content = <AdminPlans />;
-        break;
       case "certificates":
         content = <AdminCertificates />;
         break;
@@ -92,8 +88,8 @@ export function AdminDashboard() {
       <div
         data-open={sidebarOpen ? "true" : "false"}
         className={cn(
-          "portal-drawer fixed inset-y-0 left-0 z-50 w-64 transform transition-transform lg:translate-x-0",
-          sidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
+          "portal-drawer fixed inset-y-0 left-0 rtl:left-auto rtl:right-0 z-50 w-64 transform transition-transform lg:translate-x-0 rtl:lg:translate-x-0",
+          sidebarOpen ? "translate-x-0" : "-translate-x-full rtl:translate-x-full lg:translate-x-0 rtl:lg:translate-x-0"
         )}
       >
         <AdminSidebar onNavigate={() => setSidebarOpen(false)} />

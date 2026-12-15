@@ -107,7 +107,7 @@ export function UniversityCourseAnalytics() {
               Teaching Performance Overview
             </h2>
             <p className="mt-1 text-sm text-primary-foreground/80 max-w-md">
-              Enrollment trends, completion rates and per-course performance for your university.
+              Enrollment trends, completion rates and per-course performance for your institute.
             </p>
           </div>
           <Badge className="self-start border border-white/15 bg-white/10 px-3 py-1 text-xs font-medium text-white backdrop-blur tabular-nums">
@@ -117,7 +117,7 @@ export function UniversityCourseAnalytics() {
       </div>
 
       {/* Stat cards */}
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-3 lg:grid-cols-5 stagger-children">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-3 xl:grid-cols-5 stagger-children">
         <StatCard
           icon={<BookOpen className="h-4 w-4" />}
           label="Published Courses"
@@ -310,15 +310,15 @@ function StatCard({
     warning: "bg-warning/15 text-warning",
   };
   return (
-    <Card className="group overflow-hidden rounded-xl border-border bg-card p-3 sm:p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md min-w-0">
+    <Card className="h-full group overflow-hidden rounded-xl border-border bg-card p-3.5 sm:p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md min-w-0">
       <div className={`flex h-9 w-9 items-center justify-center rounded-lg ${tones[tone]} transition-transform group-hover:scale-105 shrink-0`}>
         {icon}
       </div>
-      <p className="font-heading text-xl sm:text-2xl font-bold text-foreground leading-none tracking-tight mt-3 truncate tabular-nums">
+      <p className="font-heading text-xl sm:text-2xl font-bold text-foreground leading-none tracking-tight mt-3 tabular-nums">
         {value}
       </p>
-      <p className="text-[12px] font-medium text-foreground/90 mt-1.5 truncate">{label}</p>
-      {hint && <p className="text-[11px] text-muted-foreground mt-0.5 truncate">{hint}</p>}
+      <p className="text-[12px] font-medium text-foreground/90 mt-1.5 line-clamp-2 leading-snug">{label}</p>
+      {hint && <p className="text-[11px] text-muted-foreground mt-0.5 line-clamp-2 leading-snug">{hint}</p>}
     </Card>
   );
 }
@@ -327,7 +327,7 @@ function AnalyticsSkeleton() {
   return (
     <div className="space-y-5">
       <Skeleton className="h-24 w-full rounded-xl" />
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-3 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-3 xl:grid-cols-5">
         {Array.from({ length: 5 }).map((_, i) => (
           <Card key={i} className="p-4">
             <Skeleton className="h-9 w-9 rounded-lg" />

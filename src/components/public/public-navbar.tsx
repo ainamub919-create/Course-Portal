@@ -12,7 +12,6 @@ import { cn } from "@/lib/utils";
 const NAV_ITEMS = [
   { labelKey: "nav.home", segments: [""] },
   { labelKey: "nav.courses", segments: ["courses"] },
-  { labelKey: "nav.learningPlans", segments: ["plans"] },
   { labelKey: "nav.about", segments: ["about"] },
 ];
 

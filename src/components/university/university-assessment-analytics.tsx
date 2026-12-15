@@ -146,7 +146,7 @@ export function UniversityAssessmentAnalytics() {
       </div>
 
       {/* Stat cards */}
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-3 lg:grid-cols-4 stagger-children">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4 stagger-children">
         <StatCard
           icon={<ClipboardList className="h-4 w-4" />}
           label="Total Assessments"
@@ -180,25 +180,25 @@ export function UniversityAssessmentAnalytics() {
       <div className="grid gap-4 lg:grid-cols-3">
         {/* Score distribution bar chart */}
         <Card className="rounded-2xl border-border bg-card shadow-sm overflow-hidden lg:col-span-2">
-          <div className="flex items-center justify-between border-b border-border p-5">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border p-4 sm:p-5">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary shrink-0">
                 <BarChart3 className="h-4 w-4" />
               </div>
-              <div>
+              <div className="min-w-0">
                 <h3 className="font-heading text-sm font-semibold text-foreground">
                   Score Distribution
                 </h3>
                 <p className="text-xs text-muted-foreground">Quizzes bucketed by average score</p>
               </div>
             </div>
-            <Badge variant="outline" className="text-xs tabular-nums">
+            <Badge variant="outline" className="text-xs tabular-nums shrink-0">
               avg {data.avgScore}%
             </Badge>
           </div>
-          <div className="p-4">
+          <div className="p-3 sm:p-4">
             <ResponsiveContainer width="100%" height={260}>
-              <BarChart data={distribution} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
+              <BarChart data={distribution} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID} vertical={false} />
                 <XAxis
                   dataKey="label"
@@ -210,6 +210,7 @@ export function UniversityAssessmentAnalytics() {
                   tick={{ fontSize: 11, fill: CHART_AXIS }}
                   tickLine={false}
                   axisLine={false}
+                  width={36}
                   allowDecimals={false}
                   domain={[0, (max: number) => Math.max(4, max)]}
                 />
@@ -366,15 +367,15 @@ function StatCard({
     warning: "bg-warning/15 text-warning",
   };
   return (
-    <Card className="group overflow-hidden rounded-xl border-border bg-card p-3 sm:p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md min-w-0">
+    <Card className="h-full group overflow-hidden rounded-xl border-border bg-card p-3.5 sm:p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md min-w-0">
       <div className={`flex h-9 w-9 items-center justify-center rounded-lg ${tones[tone]} transition-transform group-hover:scale-105 shrink-0`}>
         {icon}
       </div>
-      <p className="font-heading text-xl sm:text-2xl font-bold text-foreground leading-none tracking-tight mt-3 truncate tabular-nums">
+      <p className="font-heading text-xl sm:text-2xl font-bold text-foreground leading-none tracking-tight mt-3 tabular-nums">
         {value}
       </p>
-      <p className="text-[12px] font-medium text-foreground/90 mt-1.5 truncate">{label}</p>
-      {hint && <p className="text-[11px] text-muted-foreground mt-0.5 truncate">{hint}</p>}
+      <p className="text-[12px] font-medium text-foreground/90 mt-1.5 line-clamp-2 leading-snug">{label}</p>
+      {hint && <p className="text-[11px] text-muted-foreground mt-0.5 line-clamp-2 leading-snug">{hint}</p>}
     </Card>
   );
 }
@@ -399,7 +400,7 @@ function AnalyticsSkeleton() {
   return (
     <div className="space-y-5">
       <Skeleton className="h-24 w-full rounded-xl" />
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         {Array.from({ length: 4 }).map((_, i) => (
           <Card key={i} className="p-4">
             <Skeleton className="h-9 w-9 rounded-lg" />

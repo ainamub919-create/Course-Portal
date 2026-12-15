@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { SafeImage } from "@/components/shared/safe-image";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -283,6 +284,11 @@ export function UniversityInstructors() {
           icon={<Users className="h-5 w-5" />}
           title={t("common.error")}
           description={error}
+          action={
+            <Button variant="outline" onClick={() => refetch()}>
+              {t("common.retry")}
+            </Button>
+          }
         />
       ) : instructors.length === 0 ? (
         <EmptyState
@@ -330,7 +336,7 @@ export function UniversityInstructors() {
                       <div className="flex items-center gap-3">
                         <Avatar className="h-10 w-10 ring-1 ring-border">
                           {inst.profilePhoto ? (
-                            <img
+                            <SafeImage
                               src={inst.profilePhoto}
                               alt={inst.name}
                               className="h-full w-full object-cover"
@@ -356,7 +362,7 @@ export function UniversityInstructors() {
                           )}
                           {inst.signatureUrl && (
                             <div className="mt-1 flex items-center gap-2">
-                              <img
+                              <SafeImage
                                 src={inst.signatureUrl}
                                 alt={`${inst.name} signature`}
                                 className="h-6 max-w-[96px] rounded border border-border bg-white px-1 py-0.5 object-contain shrink-0"
@@ -1031,10 +1037,11 @@ function InstructorFormDialog({
               <div className="flex items-center justify-between rounded-md border border-border bg-white px-3 py-2">
                 <div className="flex items-center gap-2">
                   <span className="text-[11px] font-medium text-muted-foreground">Saved / Uploaded:</span>
-                  <img
+                  <SafeImage
                     src={signaturePreview}
                     alt="Instructor signature preview"
                     className="max-h-10 max-w-[160px] object-contain"
+                    fallback={<span className="text-[11px] text-muted-foreground italic">Preview unavailable</span>}
                   />
                 </div>
                 {signatureMode === "draw" && (

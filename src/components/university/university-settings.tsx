@@ -17,6 +17,7 @@ import { useAppStore } from "@/stores/app-store";
 import { useI18n } from "@/lib/i18n/store";
 import { toast } from "@/hooks/use-toast";
 import { formatDate } from "@/types";
+import { SafeImage } from "@/components/shared/safe-image";
 import {
   Building2, Mail, Phone, Lock, Save, Upload, Shield, GraduationCap,
   BookOpen, Award, ClipboardList, Video, Users,
@@ -80,7 +81,7 @@ export function UniversitySettings() {
 
   async function saveProfile() {
     if (!uniName.trim()) {
-      toast({ title: "University name cannot be empty", variant: "destructive" });
+      toast({ title: "Institute name cannot be empty", variant: "destructive" });
       return;
     }
     setSavingProfile(true);
@@ -158,10 +159,10 @@ export function UniversitySettings() {
       <Card className="rounded-lg border-border bg-card p-5 shadow-sm">
         <CardHeader className="p-0">
           <CardTitle className="font-heading text-base font-semibold">
-            University Overview
+            Institute Overview
           </CardTitle>
           <CardDescription className="mt-1">
-            Aggregate counts across your university&apos;s courses.
+            Aggregate counts across your institute&apos;s courses.
           </CardDescription>
         </CardHeader>
         <CardContent className="p-0 mt-4">
@@ -188,10 +189,10 @@ export function UniversitySettings() {
       <Card className="rounded-lg border-border bg-card p-5 shadow-sm">
         <CardHeader className="p-0">
           <CardTitle className="font-heading text-base font-semibold flex items-center gap-2">
-            <Building2 className="h-4 w-4 text-accent" /> University Profile
+            <Building2 className="h-4 w-4 text-accent" /> Institute Profile
           </CardTitle>
           <CardDescription className="mt-1">
-            Your university&apos;s identity and contact information.
+            Your institute&apos;s identity and contact information.
           </CardDescription>
         </CardHeader>
         <CardContent className="p-0 mt-4 space-y-4">
@@ -201,10 +202,15 @@ export function UniversitySettings() {
             {profileLoading ? (
               <Skeleton className="h-16 w-16 rounded-lg" />
             ) : user?.universityLogo || uni?.logo ? (
-              <img
-                src={user?.universityLogo || uni?.logo || ""}
-                alt={uni?.name || "University logo"}
+              <SafeImage
+                src={user?.universityLogo || uni?.logo}
+                alt={uni?.name || "Institute logo"}
                 className="h-16 w-16 rounded-lg object-cover ring-2 ring-accent/20 shrink-0"
+                fallback={
+                  <div className="flex h-16 w-16 items-center justify-center rounded-lg bg-primary text-primary-foreground ring-2 ring-accent/20 shrink-0">
+                    <GraduationCap className="h-7 w-7" />
+                  </div>
+                }
               />
             ) : (
               <div className="flex h-16 w-16 items-center justify-center rounded-lg bg-primary text-primary-foreground ring-2 ring-accent/20 shrink-0">
@@ -212,19 +218,19 @@ export function UniversitySettings() {
               </div>
             )}
             <div className="flex-1 min-w-0 space-y-2">
-              <p className="font-heading font-semibold text-foreground">
+              <div className="font-heading font-semibold text-foreground">
                 {profileLoading ? <Skeleton className="h-5 w-40" /> : uni?.name}
-              </p>
-              <p className="text-xs text-muted-foreground">
+              </div>
+              <div className="text-xs text-muted-foreground">
                 {profileLoading ? (
                   <Skeleton className="h-3 w-56" />
                 ) : (
                   `Member since ${formatDate(uni?.createdAt || new Date())}`
                 )}
-              </p>
+              </div>
               <div className="flex flex-wrap items-center gap-2">
                 <Badge className="bg-accent/15 text-accent gap-1">
-                  <Shield className="h-3 w-3" /> University Sub-Admin
+                  <Shield className="h-3 w-3" /> Institute Sub-Admin
                 </Badge>
                 <label className="inline-flex items-center gap-1.5 cursor-pointer text-xs text-accent hover:underline">
                   <Upload className="h-3.5 w-3.5" />
@@ -248,7 +254,7 @@ export function UniversitySettings() {
           <div className="space-y-3">
             <div className="space-y-1.5">
               <Label htmlFor="uni-name" className="text-xs font-medium text-muted-foreground">
-                University Name
+                Institute Name
               </Label>
               <Input
                 id="uni-name"
@@ -268,7 +274,7 @@ export function UniversitySettings() {
                 onChange={(e) => setDescription(e.target.value)}
                 disabled={profileLoading}
                 rows={3}
-                placeholder="A short description of your university shown publicly."
+                placeholder="A short description of your institute shown publicly."
                 className="rounded-lg"
               />
             </div>
@@ -308,7 +314,7 @@ export function UniversitySettings() {
                 onChange={(e) => setBio(e.target.value)}
                 disabled={profileLoading}
                 rows={3}
-                placeholder="A few words about you as the university sub-admin."
+                placeholder="A few words about you as the institute sub-admin."
                 className="rounded-lg"
               />
             </div>
@@ -329,7 +335,7 @@ export function UniversitySettings() {
             <Lock className="h-4 w-4 text-accent" /> Change Password
           </CardTitle>
           <CardDescription className="mt-1">
-            Update your university account password.
+            Update your institute account password.
           </CardDescription>
         </CardHeader>
         <CardContent className="p-0 mt-4 space-y-3">
@@ -387,7 +393,7 @@ export function UniversitySettings() {
         <CardHeader className="p-0">
           <CardTitle className="font-heading text-base font-semibold">Signed-in Account</CardTitle>
           <CardDescription className="mt-1">
-            The user account associated with this university.
+            The user account associated with this institute.
           </CardDescription>
         </CardHeader>
         <CardContent className="p-0 mt-4">
@@ -414,8 +420,8 @@ export function UniversitySettings() {
           </div>
           <Separator className="my-4" />
           <p className="text-xs text-muted-foreground">
-            {branding.appName || "CourseLearn"} — University Sub-Admin Dashboard. All course content you create is
-            automatically scoped to <strong>{uni?.name || user?.universityName || "your university"}</strong>.
+            {branding.appName || "CourseLearn"} — Institute Sub-Admin Dashboard. All course content you create is
+            automatically scoped to <strong>{uni?.name || user?.universityName || "your institute"}</strong>.
           </p>
         </CardContent>
       </Card>

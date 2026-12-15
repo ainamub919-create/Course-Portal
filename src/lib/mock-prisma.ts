@@ -1,7 +1,6 @@
 import crypto from "crypto";
 import type { PrismaClient } from "@prisma/client";
 import { hashPassword } from "@/lib/auth/server";
-import { addDurationToDate } from "@/lib/course-utils";
 
 type Row = Record<string, any>;
 
@@ -14,10 +13,8 @@ type ModelKey =
   | "resourceLevel1"
   | "resourceLevel2"
   | "university"
-  | "subscriptionPlan"
-  | "subscription"
   | "course"
-  | "coursePlanAccess"
+  | "coursePurchase"
   | "topic"
   | "videoLesson"
   | "learningMaterial"
@@ -35,13 +32,14 @@ type ModelKey =
   | "announcement"
   | "instructor"
   | "platformSettings"
-  | "notification";
+  | "notification"
+  | "storedFile";
 
 const RELATIONS: Record<ModelKey, Record<string, RelationDef>> = {
   user: {
     university: { type: "one", target: "university", fk: "userId", pk: "id" },
     instructor: { type: "one", target: "instructor", fk: "userId", pk: "id" },
-    subscriptions: { type: "many", target: "subscription", fk: "studentId", pk: "id" },
+    coursePurchases: { type: "many", target: "coursePurchase", fk: "studentId", pk: "id" },
     videoProgress: { type: "many", target: "videoProgress", fk: "studentId", pk: "id" },
     submissions: { type: "many", target: "assignmentSubmission", fk: "studentId", pk: "id" },
     certificates: { type: "many", target: "certificate", fk: "studentId", pk: "id" },
@@ -68,29 +66,21 @@ const RELATIONS: Record<ModelKey, Record<string, RelationDef>> = {
     instructors: { type: "many", target: "instructor", fk: "universityId", pk: "id" },
     announcements: { type: "many", target: "announcement", fk: "universityId", pk: "id" },
   },
-  subscriptionPlan: {
-    subscriptions: { type: "many", target: "subscription", fk: "planId", pk: "id" },
-    courseAccess: { type: "many", target: "coursePlanAccess", fk: "planId", pk: "id" },
-  },
-  subscription: {
-    student: { type: "one", target: "user", fk: "id", pk: "studentId" },
-    plan: { type: "one", target: "subscriptionPlan", fk: "id", pk: "planId" },
-  },
   course: {
     university: { type: "one", target: "university", fk: "id", pk: "universityId" },
     topics: { type: "many", target: "topic", fk: "courseId", pk: "id" },
     videos: { type: "many", target: "videoLesson", fk: "courseId", pk: "id" },
     materials: { type: "many", target: "learningMaterial", fk: "courseId", pk: "id" },
     assignments: { type: "many", target: "assignment", fk: "courseId", pk: "id" },
-    planAccess: { type: "many", target: "coursePlanAccess", fk: "courseId", pk: "id" },
+    purchases: { type: "many", target: "coursePurchase", fk: "courseId", pk: "id" },
     certificates: { type: "many", target: "certificate", fk: "courseId", pk: "id" },
     certificateTemplate: { type: "one", target: "certificateTemplate", fk: "courseId", pk: "id" },
     discussions: { type: "many", target: "discussion", fk: "courseId", pk: "id" },
     announcements: { type: "many", target: "announcement", fk: "courseId", pk: "id" },
   },
-  coursePlanAccess: {
+  coursePurchase: {
+    student: { type: "one", target: "user", fk: "id", pk: "studentId" },
     course: { type: "one", target: "course", fk: "id", pk: "courseId" },
-    plan: { type: "one", target: "subscriptionPlan", fk: "id", pk: "planId" },
   },
   topic: {
     course: { type: "one", target: "course", fk: "id", pk: "courseId" },
@@ -161,13 +151,13 @@ const RELATIONS: Record<ModelKey, Record<string, RelationDef>> = {
   notification: {
     student: { type: "one", target: "user", fk: "id", pk: "studentId" },
   },
+  storedFile: {},
 };
 
 const COMPOUND_KEYS: Record<string, string[]> = {
   studentId_videoId: ["studentId", "videoId"],
   assignmentId_studentId: ["assignmentId", "studentId"],
   studentId_courseId: ["studentId", "courseId"],
-  courseId_planId: ["courseId", "planId"],
 };
 
 function cuid(): string {
@@ -185,14 +175,10 @@ function getDefaults(model: ModelKey): Row {
       return { description: null, displayOrder: 0, createdAt: now, updatedAt: now };
     case "university":
       return { logo: null, coverImage: null, description: null, website: null, contactEmail: null, contactPhone: null, location: null, socialLinks: null, level1Id: null, level2Id: null, createdAt: now, updatedAt: now };
-    case "subscriptionPlan":
-      return { description: null, currency: "OMR", duration: 1, durationUnit: "MONTHS", features: "[]", benefits: "[]", isActive: true, isPopular: false, createdAt: now, updatedAt: now };
-    case "subscription":
-      return { startDate: now, status: "ACTIVE", createdAt: now, updatedAt: now };
     case "course":
-      return { description: null, thumbnail: null, category: null, level: "BEGINNER", accessType: "FREE", isPublished: false, universityId: null, startDate: null, endDate: null, availabilityMode: "ALWAYS", enrollmentOpen: true, createdAt: now, updatedAt: now };
-    case "coursePlanAccess":
-      return {};
+      return { description: null, thumbnail: null, category: null, level: "BEGINNER", accessType: "FREE", price: 0, currency: "OMR", isPublished: false, universityId: null, startDate: null, endDate: null, availabilityMode: "ALWAYS", enrollmentOpen: true, createdAt: now, updatedAt: now };
+    case "coursePurchase":
+      return { pricePaid: 0, currency: "OMR", purchasedAt: now };
     case "topic":
       return { description: null, displayOrder: 0, releaseDate: null, createdAt: now, updatedAt: now };
     case "videoLesson":
@@ -235,6 +221,8 @@ function getDefaults(model: ModelKey): Row {
       return { appName: "CourseLearn", logoUrl: null, updatedAt: now };
     case "notification":
       return { relatedId: null, isRead: false, createdAt: now };
+    case "storedFile":
+      return { mimeType: "application/octet-stream", data: Buffer.alloc(0), size: 0, createdAt: now, updatedAt: now };
   }
 }
 
@@ -244,10 +232,8 @@ function createStore(): Record<ModelKey, Row[]> {
     resourceLevel1: [],
     resourceLevel2: [],
     university: [],
-    subscriptionPlan: [],
-    subscription: [],
     course: [],
-    coursePlanAccess: [],
+    coursePurchase: [],
     topic: [],
     videoLesson: [],
     learningMaterial: [],
@@ -266,6 +252,7 @@ function createStore(): Record<ModelKey, Row[]> {
     instructor: [],
     platformSettings: [],
     notification: [],
+    storedFile: [],
   };
 
   const now = new Date();
@@ -323,7 +310,7 @@ function createStore(): Record<ModelKey, Row[]> {
     {
       id: l1PrivateId,
       name: "Private Sectors",
-      description: "Privately funded universities, colleges, and specialized education institutes.",
+      description: "Privately funded colleges, academies, and specialized education institutes.",
       displayOrder: 0,
       createdAt: now,
       updatedAt: now,
@@ -331,7 +318,7 @@ function createStore(): Record<ModelKey, Row[]> {
     {
       id: l1GovtId,
       name: "Government Sectors",
-      description: "Public and state-funded universities and educational institutions.",
+      description: "Public and state-funded institutes and educational institutions.",
       displayOrder: 1,
       createdAt: now,
       updatedAt: now,
@@ -342,8 +329,8 @@ function createStore(): Record<ModelKey, Row[]> {
     {
       id: l2PrivUniId,
       level1Id: l1PrivateId,
-      name: "Universities",
-      description: "Accredited private universities offering degree and certificate tracks.",
+      name: "Institutes",
+      description: "Accredited private institutes offering degree and certificate tracks.",
       displayOrder: 0,
       createdAt: now,
       updatedAt: now,
@@ -360,8 +347,8 @@ function createStore(): Record<ModelKey, Row[]> {
     {
       id: l2GovtUniId,
       level1Id: l1GovtId,
-      name: "Public Universities",
-      description: "State-run higher education universities and academies.",
+      name: "Public Institutes",
+      description: "State-run higher education institutes and academies.",
       displayOrder: 0,
       createdAt: now,
       updatedAt: now,
@@ -387,108 +374,6 @@ function createStore(): Record<ModelKey, Row[]> {
     updatedAt: now,
   });
 
-  const planBasicId = "seed_plan_basic";
-  const planStandardId = "seed_plan_standard";
-  const planPremiumId = "seed_plan_premium";
-
-  store.subscriptionPlan.push(
-    {
-      id: planBasicId,
-      name: "Basic",
-      description: "Entry-level plan for getting started with self-paced learning.",
-      price: 10,
-      currency: "OMR",
-      duration: 1,
-      durationUnit: "MONTHS",
-      features: JSON.stringify([
-        "Access to selected training courses",
-        "Recorded video lessons",
-        "Course learning materials",
-        "Assignment access",
-      ]),
-      benefits: JSON.stringify([
-        "Self-paced study",
-        "Mobile-friendly access",
-        "Progress tracking",
-      ]),
-      isActive: true,
-      isPopular: false,
-      createdAt: now,
-      updatedAt: now,
-    },
-    {
-      id: planStandardId,
-      name: "Standard",
-      description: "Most popular plan for committed learners who want full course access.",
-      price: 25,
-      currency: "OMR",
-      duration: 3,
-      durationUnit: "MONTHS",
-      features: JSON.stringify([
-        "Access to all standard training courses",
-        "Recorded video lessons",
-        "Course learning materials",
-        "Assignment access",
-        "Completion certificates",
-        "Priority email support",
-      ]),
-      benefits: JSON.stringify([
-        "3 months of full access",
-        "Progress tracking",
-        "Verifiable certificates",
-        "Priority support",
-      ]),
-      isActive: true,
-      isPopular: true,
-      createdAt: now,
-      updatedAt: now,
-    },
-    {
-      id: planPremiumId,
-      name: "Premium",
-      description: "Annual plan for professionals seeking long-term access and benefits.",
-      price: 90,
-      currency: "OMR",
-      duration: 1,
-      durationUnit: "YEARS",
-      features: JSON.stringify([
-        "Access to all premium training courses",
-        "Recorded video lessons",
-        "Course learning materials",
-        "Assignment access",
-        "Completion certificates",
-        "Direct instructor messaging",
-        "Early access to new courses",
-      ]),
-      benefits: JSON.stringify([
-        "12 months of unlimited access",
-        "Verifiable certificates",
-        "Premium support",
-        "Early course access",
-      ]),
-      isActive: true,
-      isPopular: false,
-      createdAt: now,
-      updatedAt: now,
-    }
-  );
-
-  store.subscription.push({
-    id: "seed_sub_1",
-    studentId,
-    planId: planStandardId,
-    planName: "Standard",
-    planPrice: 25,
-    planCurrency: "OMR",
-    planDuration: 3,
-    planDurationUnit: "MONTHS",
-    startDate: now,
-    expiryDate: addDurationToDate(now, 3, "MONTHS"),
-    status: "ACTIVE",
-    createdAt: now,
-    updatedAt: now,
-  });
-
   // Sample Courses so the public portal and student dashboard are immediately rich
   const course1Id = "seed_course_1";
   const course2Id = "seed_course_2";
@@ -503,6 +388,8 @@ function createStore(): Record<ModelKey, Row[]> {
       category: "Software Engineering",
       level: "BEGINNER",
       accessType: "FREE",
+      price: 0,
+      currency: "OMR",
       isPublished: true,
       universityId: uniId,
       startDate: null,
@@ -521,6 +408,8 @@ function createStore(): Record<ModelKey, Row[]> {
       category: "Data Science",
       level: "INTERMEDIATE",
       accessType: "PAID",
+      price: 25,
+      currency: "OMR",
       isPublished: true,
       universityId: uniId,
       startDate: null,
@@ -530,11 +419,6 @@ function createStore(): Record<ModelKey, Row[]> {
       createdAt: new Date(now.getTime() - 86400000 * 1),
       updatedAt: now,
     }
-  );
-
-  store.coursePlanAccess.push(
-    { id: "seed_cpa_1", courseId: course2Id, planId: planStandardId },
-    { id: "seed_cpa_2", courseId: course2Id, planId: planPremiumId }
   );
 
   const topic1Id = "seed_topic_1";
@@ -712,12 +596,20 @@ function getStore(): Record<ModelKey, Row[]> {
     if (!globalForMock.__mockPrismaStore.resourceLevel2) {
       globalForMock.__mockPrismaStore.resourceLevel2 = [];
     }
+    if (!globalForMock.__mockPrismaStore.coursePurchase) {
+      globalForMock.__mockPrismaStore.coursePurchase = [];
+    }
+    if (!globalForMock.__mockPrismaStore.storedFile) {
+      globalForMock.__mockPrismaStore.storedFile = [];
+    }
   }
   return globalForMock.__mockPrismaStore;
 }
 
 function clone<T>(v: T): T {
   if (v instanceof Date) return new Date(v.getTime()) as unknown as T;
+  if (Buffer.isBuffer(v)) return Buffer.from(v) as unknown as T;
+  if (v instanceof Uint8Array) return new Uint8Array(v) as unknown as T;
   if (Array.isArray(v)) return v.map(clone) as unknown as T;
   if (v && typeof v === "object") {
     const out: Record<string, any> = {};
@@ -1065,14 +957,14 @@ function cascadeDelete(model: ModelKey, row: Row, store: Record<ModelKey, Row[]>
       if (model === "resourceLevel1" && rel.target === "university") {
         const hasAssigned = store.university.some((u) => u.level1Id === row.id);
         if (hasAssigned) {
-          throw new Error("Cannot delete Level 1 sector while universities are assigned to it.");
+          throw new Error("Cannot delete Level 1 sector while institutes are assigned to it.");
         }
         continue;
       }
       if (model === "resourceLevel2" && rel.target === "university") {
         const hasAssigned = store.university.some((u) => u.level2Id === row.id);
         if (hasAssigned) {
-          throw new Error("Cannot delete Level 2 category while universities are assigned to it.");
+          throw new Error("Cannot delete Level 2 category while institutes are assigned to it.");
         }
         continue;
       }

@@ -52,7 +52,7 @@ export async function GET(
       },
     });
 
-    if (!university) return errorResponse("University not found", 404);
+    if (!university) return errorResponse("Institute not found", 404);
 
     return NextResponse.json({
       university: {
@@ -87,7 +87,7 @@ export async function GET(
     const authErr = await handleAuthError(e);
     if (authErr) return authErr;
     console.error("[admin/universities GET id]", e);
-    return errorResponse("Failed to load university", 500);
+    return errorResponse("Failed to load institute", 500);
   }
 }
 
@@ -109,7 +109,7 @@ export async function PUT(
       where: { id },
       include: { user: { select: { id: true, email: true } } },
     });
-    if (!existing) return errorResponse("University not found", 404);
+    if (!existing) return errorResponse("Institute not found", 404);
 
     let name: string | undefined;
     let description: string | null | undefined;
@@ -152,7 +152,7 @@ export async function PUT(
       const resolvedL2 = level2Id !== undefined ? level2Id : existing.level2Id;
       if (!resolvedL1 || !resolvedL2) {
         return errorResponse(
-          "Every university must be assigned to a Level 1 sector and Level 2 category",
+          "Every institute must be assigned to a Level 1 sector and Level 2 category",
           400
         );
       }
@@ -254,7 +254,7 @@ export async function PUT(
     const authErr = await handleAuthError(e);
     if (authErr) return authErr;
     console.error("[admin/universities PUT]", e);
-    return errorResponse("Failed to update university", 500);
+    return errorResponse("Failed to update institute", 500);
   }
 }
 
@@ -278,7 +278,7 @@ export async function DELETE(
       where: { id },
       include: { user: { select: { id: true, role: true } } },
     });
-    if (!existing) return errorResponse("University not found", 404);
+    if (!existing) return errorResponse("Institute not found", 404);
 
     await db.$transaction(async (tx) => {
       const [instructors, uniCourses] = await Promise.all([
@@ -356,7 +356,7 @@ export async function DELETE(
     const authErr = await handleAuthError(e);
     if (authErr) return authErr;
     console.error("[admin/universities DELETE]", e);
-    return errorResponse("Failed to delete university", 500);
+    return errorResponse("Failed to delete institute", 500);
   }
 }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,10 +9,12 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
+import { EmptyState } from "@/components/shared/empty-state";
 import { useApiFetch, apiPost } from "@/hooks/use-api";
 import { useAppStore } from "@/stores/app-store";
 import { useI18n } from "@/lib/i18n/store";
 import { toast } from "@/hooks/use-toast";
+import { SafeImage } from "@/components/shared/safe-image";
 import {
   Building2,
   Globe,
@@ -92,6 +94,24 @@ export function UniversityBranding() {
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [coverFile, setCoverFile] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
+  const activeBlobsRef = useRef<{ logo: string | null; cover: string | null }>({
+    logo: null,
+    cover: null,
+  });
+
+  useEffect(() => {
+    activeBlobsRef.current = {
+      logo: logoPreview?.startsWith("blob:") ? logoPreview : null,
+      cover: coverPreview?.startsWith("blob:") ? coverPreview : null,
+    };
+  }, [logoPreview, coverPreview]);
+
+  useEffect(() => {
+    return () => {
+      if (activeBlobsRef.current.logo) URL.revokeObjectURL(activeBlobsRef.current.logo);
+      if (activeBlobsRef.current.cover) URL.revokeObjectURL(activeBlobsRef.current.cover);
+    };
+  }, []);
 
   useEffect(() => {
     if (data?.branding) {
@@ -140,10 +160,12 @@ export function UniversityBranding() {
   }, [values, logoFile, coverFile, data]);
 
   function pickLogo(file: File) {
+    if (logoPreview?.startsWith("blob:")) URL.revokeObjectURL(logoPreview);
     setLogoFile(file);
     setLogoPreview(URL.createObjectURL(file));
   }
   function pickCover(file: File) {
+    if (coverPreview?.startsWith("blob:")) URL.revokeObjectURL(coverPreview);
     setCoverFile(file);
     setCoverPreview(URL.createObjectURL(file));
   }
@@ -185,7 +207,7 @@ export function UniversityBranding() {
       refetch();
       toast({
         title: "Branding saved",
-        description: "Your university profile has been updated.",
+        description: "Your institute profile has been updated.",
       });
     } catch {
       /* handled */
@@ -219,12 +241,16 @@ export function UniversityBranding() {
 
   if (error) {
     return (
-      <Card className="rounded-lg border-border bg-card p-10 text-center shadow-sm">
-        <p className="font-heading font-semibold text-foreground">
-          Couldn't load branding
-        </p>
-        <p className="mt-1 text-sm text-muted-foreground">{error}</p>
-      </Card>
+      <EmptyState
+        icon={<Building2 className="h-5 w-5" />}
+        title="Couldn't load branding"
+        description={error}
+        action={
+          <Button variant="outline" onClick={() => refetch()}>
+            {t("common.retry")}
+          </Button>
+        }
+      />
     );
   }
 
@@ -240,10 +266,10 @@ export function UniversityBranding() {
           </div>
           <div className="flex-1">
             <h1 className="font-heading text-lg font-semibold text-foreground">
-              University Branding
+              Institute Branding
             </h1>
             <p className="mt-0.5 text-sm text-muted-foreground">
-              Manage how your university appears on course cards and across the
+              Manage how your institute appears on course cards and across the
               platform.
             </p>
           </div>
@@ -281,15 +307,12 @@ export function UniversityBranding() {
                   </Label>
                   <div className="flex items-center gap-3 rounded-lg border border-border p-3">
                     <div className="h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-muted flex items-center justify-center ring-1 ring-border">
-                      {logoPreview ? (
-                        <img
-                          src={logoPreview}
-                          alt="Logo preview"
-                          className="h-full w-full object-contain"
-                        />
-                      ) : (
-                        <Building2 className="h-6 w-6 text-muted-foreground" />
-                      )}
+                      <SafeImage
+                        src={logoPreview}
+                        alt="Logo preview"
+                        className="h-full w-full object-contain"
+                        fallback={<Building2 className="h-6 w-6 text-muted-foreground" />}
+                      />
                     </div>
                     <div className="flex-1 min-w-0">
                       <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-soft-sage px-2.5 py-1.5 text-xs font-medium text-primary transition-colors hover:bg-soft-sage/80">
@@ -319,15 +342,12 @@ export function UniversityBranding() {
                   </Label>
                   <div className="rounded-lg border border-border p-3">
                     <div className="h-16 w-full overflow-hidden rounded-lg bg-muted flex items-center justify-center ring-1 ring-border">
-                      {coverPreview ? (
-                        <img
-                          src={coverPreview}
-                          alt="Cover preview"
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <ImageIcon className="h-6 w-6 text-muted-foreground" />
-                      )}
+                      <SafeImage
+                        src={coverPreview}
+                        alt="Cover preview"
+                        className="h-full w-full object-cover"
+                        fallback={<ImageIcon className="h-6 w-6 text-muted-foreground" />}
+                      />
                     </div>
                     <label className="mt-2 inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-soft-sage px-2.5 py-1.5 text-xs font-medium text-primary transition-colors hover:bg-soft-sage/80">
                       <Upload className="h-3.5 w-3.5" />
@@ -359,7 +379,7 @@ export function UniversityBranding() {
                   htmlFor="br-name"
                   className="text-xs font-medium text-muted-foreground"
                 >
-                  University name
+                  Institute name
                 </Label>
                 <Input
                   id="br-name"
@@ -367,7 +387,7 @@ export function UniversityBranding() {
                   onChange={(e) =>
                     setValues({ ...values, name: e.target.value })
                   }
-                  placeholder="e.g. Sage Valley University"
+                  placeholder="e.g. Sage Valley Institute"
                   className="h-9 rounded-lg"
                 />
               </div>
@@ -384,7 +404,7 @@ export function UniversityBranding() {
                   onChange={(e) =>
                     setValues({ ...values, description: e.target.value })
                   }
-                  placeholder="A short paragraph that describes your university, its mission, and what students can expect."
+                  placeholder="A short paragraph that describes your institute, its mission, and what students can expect."
                   rows={3}
                   className="rounded-lg"
                 />
@@ -402,7 +422,7 @@ export function UniversityBranding() {
                   onChange={(e) =>
                     setValues({ ...values, website: e.target.value })
                   }
-                  placeholder="https://your-university.edu"
+                  placeholder="https://your-institute.edu"
                   className="h-9 rounded-lg"
                 />
               </div>
@@ -430,7 +450,7 @@ export function UniversityBranding() {
                     onChange={(e) =>
                       setValues({ ...values, contactEmail: e.target.value })
                     }
-                    placeholder="info@your-university.edu"
+                    placeholder="info@your-institute.edu"
                     className="h-9 rounded-lg"
                   />
                 </div>
@@ -485,7 +505,7 @@ export function UniversityBranding() {
                 <SocialInput
                   icon={<Twitter className="h-4 w-4" />}
                   label="Twitter"
-                  placeholder="https://twitter.com/youruni"
+                  placeholder="https://twitter.com/yourinstitute"
                   value={values.socialLinks.twitter || ""}
                   onChange={(v) =>
                     setValues({
@@ -500,7 +520,7 @@ export function UniversityBranding() {
                 <SocialInput
                   icon={<Facebook className="h-4 w-4" />}
                   label="Facebook"
-                  placeholder="https://facebook.com/youruni"
+                  placeholder="https://facebook.com/yourinstitute"
                   value={values.socialLinks.facebook || ""}
                   onChange={(v) =>
                     setValues({
@@ -515,7 +535,7 @@ export function UniversityBranding() {
                 <SocialInput
                   icon={<Linkedin className="h-4 w-4" />}
                   label="LinkedIn"
-                  placeholder="https://linkedin.com/company/youruni"
+                  placeholder="https://linkedin.com/company/yourinstitute"
                   value={values.socialLinks.linkedin || ""}
                   onChange={(v) =>
                     setValues({
@@ -530,7 +550,7 @@ export function UniversityBranding() {
                 <SocialInput
                   icon={<Instagram className="h-4 w-4" />}
                   label="Instagram"
-                  placeholder="https://instagram.com/youruni"
+                  placeholder="https://instagram.com/yourinstitute"
                   value={values.socialLinks.instagram || ""}
                   onChange={(v) =>
                     setValues({
@@ -567,6 +587,8 @@ export function UniversityBranding() {
                         instagram: b.socialLinks?.instagram || "",
                       },
                     });
+                    if (logoPreview?.startsWith("blob:")) URL.revokeObjectURL(logoPreview);
+                    if (coverPreview?.startsWith("blob:")) URL.revokeObjectURL(coverPreview);
                     setLogoPreview(b.logo);
                     setCoverPreview(b.coverImage);
                     setLogoFile(null);
@@ -607,36 +629,32 @@ export function UniversityBranding() {
           <div className="rounded-lg border border-border overflow-hidden bg-background shadow-sm">
             {/* Cover */}
             <div className="relative h-24 w-full bg-muted">
-              {coverPreview ? (
-                <img
-                  src={coverPreview}
-                  alt=""
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                <div className="flex h-full items-center justify-center text-muted-foreground/60">
-                  <ImageIcon className="h-6 w-6" />
-                </div>
-              )}
+              <SafeImage
+                src={coverPreview}
+                alt=""
+                className="h-full w-full object-cover"
+                fallback={
+                  <div className="flex h-full items-center justify-center text-muted-foreground/60">
+                    <ImageIcon className="h-6 w-6" />
+                  </div>
+                }
+              />
               {/* Logo overlapping */}
               <div className="absolute -bottom-6 left-3">
                 <div className="h-12 w-12 overflow-hidden rounded-xl bg-card ring-2 ring-card shadow-sm flex items-center justify-center">
-                  {logoPreview ? (
-                    <img
-                      src={logoPreview}
-                      alt=""
-                      className="h-full w-full object-contain"
-                    />
-                  ) : (
-                    <Building2 className="h-5 w-5 text-muted-foreground" />
-                  )}
+                  <SafeImage
+                    src={logoPreview}
+                    alt=""
+                    className="h-full w-full object-contain"
+                    fallback={<Building2 className="h-5 w-5 text-muted-foreground" />}
+                  />
                 </div>
               </div>
             </div>
 
             <div className="p-3 pt-8 space-y-2">
               <p className="font-heading text-sm font-semibold text-foreground line-clamp-1">
-                {values.name || "Your University"}
+                {values.name || "Your Institute"}
               </p>
               <p className="text-xs text-muted-foreground line-clamp-3 min-h-[2.5rem]">
                 {values.description || "Your description will appear here."}
@@ -711,7 +729,7 @@ export function UniversityBranding() {
           </div>
 
           <p className="mt-3 text-[11px] text-muted-foreground">
-            This is how your university appears on course cards across the
+            This is how your institute appears on course cards across the
             platform.
           </p>
         </Card>

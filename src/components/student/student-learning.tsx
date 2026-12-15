@@ -45,11 +45,13 @@ import {
 } from "lucide-react";
 import { formatDateTime } from "@/types";
 import { useI18n } from "@/lib/i18n/store";
+import { SafeImage } from "@/components/shared/safe-image";
 import {
   toDownloadUrl,
   isBrowserPreviewableDoc,
   isImageDoc,
   getFileExtensionLabel,
+  normalizeUploadUrl,
 } from "@/lib/upload-url";
 
 // ─── YouTube IFrame Player API (loaded once, shared across mounts) ───
@@ -362,7 +364,8 @@ const LEARNING_NAV: Array<{
   segments: string[];
 }> = [
   { labelKey: "nav.dashboard", icon: LayoutDashboard, segments: ["student", "overview"] },
-  { labelKey: "nav.exploreCourses", icon: BookOpen, segments: ["student", "courses"] },
+  { labelKey: "nav.allCourses", icon: BookOpen, segments: ["student", "courses"] },
+  { labelKey: "nav.accessedCourses", icon: CheckCircle2, segments: ["student", "accessed"] },
   { labelKey: "nav.myNotes", icon: StickyNote, segments: ["student", "notes"] },
   { labelKey: "nav.myBookmarks", icon: Bookmark, segments: ["student", "bookmarks"] },
   { labelKey: "nav.discussions", icon: MessagesSquare, segments: ["student", "discussions"] },
@@ -395,16 +398,12 @@ function LearningLeftSidebar() {
           className="mb-2 flex h-10 w-10 items-center justify-center overflow-hidden rounded-xl bg-primary text-primary-foreground shadow-sm transition-transform hover:scale-105"
           aria-label={`${appName} home`}
         >
-          {branding.logoUrl ? (
-            <img
-              key="learn-logo-img"
-              src={branding.logoUrl}
-              alt={appName}
-              className="h-full w-full object-contain bg-card p-0.5"
-            />
-          ) : (
-            <GraduationCap key="learn-logo-icon" className="h-5 w-5" />
-          )}
+          <SafeImage
+            src={branding.logoUrl}
+            alt={appName}
+            className="h-full w-full object-contain bg-card p-0.5"
+            fallback={<GraduationCap key="learn-logo-icon" className="h-5 w-5" />}
+          />
         </button>
 
         {/* Vertical icon nav */}
@@ -468,7 +467,7 @@ function LearningLeftSidebar() {
 
 /* ===================== Learning Right Sidebar ===================== */
 /*
- * ~300px right rail with course title, segmented teal progress bar,
+ * ~300px right rail with course title, segmented success progress bar,
  * a chapter (topic) list using numbered circles (completed = green check,
  * active = purple, locked = gray lock), expandable lessons per chapter,
  * and a "discussion preview" footer showing recent comments with avatars.
@@ -520,7 +519,7 @@ function LearningCurriculumBody({
     });
   }
 
-  // Segmented progress bar: one segment per topic, lit teal when the
+  // Segmented progress bar: one segment per topic, lit when the
   // topic is fully completed.
   const totalTopics = course.topics.length;
   const completedTopics = course.courseCompletion.completedTopics;
@@ -543,16 +542,16 @@ function LearningCurriculumBody({
             )}
           </div>
 
-          {/* Progress — segmented teal bar + trophy */}
+          {/* Progress — segmented bar + trophy */}
           <div className="rounded-xl border border-border bg-muted/30 p-3.5">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-1.5">
-                <Trophy className="h-4 w-4 text-teal-600" />
+                <Trophy className="h-4 w-4 text-success" />
                 <span className="text-xs font-semibold text-foreground">
                   {completedTopics}/{totalTopics} {t("learning.completed").toUpperCase()}
                 </span>
               </div>
-              <span className="text-xs font-semibold tabular-nums text-teal-600">
+              <span className="text-xs font-semibold tabular-nums text-success">
                 {course.courseCompletion.percent}%
               </span>
             </div>
@@ -569,7 +568,7 @@ function LearningCurriculumBody({
                     key={i}
                     className={cn(
                       "h-1.5 flex-1 rounded-full",
-                      lit ? "bg-teal-500" : "bg-muted"
+                      lit ? "bg-success" : "bg-muted"
                     )}
                   />
                 );
@@ -626,7 +625,7 @@ function LearningCurriculumBody({
                           className={cn(
                             "flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-bold transition-colors",
                             topicComplete
-                              ? "bg-teal-500 text-white"
+                              ? "bg-success text-white"
                               : isActiveTopic
                                 ? "bg-primary text-primary-foreground"
                                 : isLocked
@@ -648,7 +647,7 @@ function LearningCurriculumBody({
                             className={cn(
                               "block truncate text-xs font-semibold",
                               topicComplete
-                                ? "text-teal-700"
+                                ? "text-success"
                                 : isActiveTopic
                                   ? "text-primary"
                                   : "text-foreground"
@@ -691,7 +690,7 @@ function LearningCurriculumBody({
                                 >
                                   <span className="shrink-0 flex h-4 w-4 items-center justify-center">
                                     {completed ? (
-                                      <CheckCircle2 className="h-3.5 w-3.5 text-teal-600" />
+                                      <CheckCircle2 className="h-3.5 w-3.5 text-success" />
                                     ) : failed ? (
                                       <XCircle className="h-3.5 w-3.5 text-destructive" />
                                     ) : isActive ? (
@@ -728,7 +727,7 @@ function LearningCurriculumBody({
                                       className={cn(
                                         "inline-flex shrink-0 items-center gap-0.5 rounded px-1 py-0.5 text-[9px] font-semibold",
                                         video.assessmentPassed === true
-                                          ? "bg-teal-50 text-teal-700"
+                                          ? "bg-success/15 text-success"
                                           : failed
                                             ? "bg-destructive/10 text-destructive"
                                             : "bg-primary/10 text-primary"
@@ -859,21 +858,41 @@ export function StudentLearning({ courseId, onBack }: { courseId: string; onBack
     `/api/student/courses/${courseId}`
   );
 
-  // Read the hash query for deep-link support. The global Discussions
-  // view navigates here with `?tab=discussions&discussion=<id>`; we honour
-  // that by defaulting the Materials/Discussions tab to "discussions" and
-  // asking the panel to highlight (and scroll to) the matching thread.
+  // Read the hash query for deep-link support. Supports `?tab=discussions|notes|resources|overview`,
+  // `?discussion=<id>`, `?video=<videoId>`, and `?t=<seconds>`.
   const routeQuery = useAppStore((s) => s.query);
   const highlightDiscussionId = routeQuery.discussion || null;
-  const discussionsTabDefault = routeQuery.tab === "discussions";
+  const requestedTab = ["overview", "notes", "discussions", "resources"].includes(routeQuery.tab)
+    ? routeQuery.tab
+    : null;
+  const requestedVideoId = routeQuery.video || null;
+  const deepLinkTimestamp = useMemo(() => {
+    if (routeQuery.t === undefined || routeQuery.t === "") return null;
+    const parsed = Number(routeQuery.t);
+    return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+  }, [routeQuery.t]);
 
-  // Pick the initial video: most recently watched uncompleted video (via
-  // server updatedAt or fresher localStorage timestamp), else next uncompleted
-  // video, else most recently watched video, else first video.
+  const [activeTab, setActiveTab] = useState<string>(requestedTab || "overview");
+  const [prevRequestedTab, setPrevRequestedTab] = useState<string | null>(requestedTab);
+  if (requestedTab !== prevRequestedTab) {
+    setPrevRequestedTab(requestedTab);
+    if (requestedTab) setActiveTab(requestedTab);
+  }
+
+  const playerControlsRef = useRef<{
+    getCurrentTime: () => number;
+    seekTo: (seconds: number) => void;
+  } | null>(null);
+
+  // Pick the initial video: honor ?video=<id> deep-link if valid, else most recently
+  // watched uncompleted video, else next uncompleted, else most recently watched, else first.
   const initialVideoId = (() => {
     if (!data?.course) return null;
     const flatVideos = data.course.topics.flatMap((t) => t.videos);
     if (flatVideos.length === 0) return null;
+    if (requestedVideoId && flatVideos.some((v) => v.id === requestedVideoId)) {
+      return requestedVideoId;
+    }
 
     const getUpdatedMs = (v: VideoItem) => {
       const serverMs = v.progress?.updatedAt
@@ -943,6 +962,14 @@ export function StudentLearning({ courseId, onBack }: { courseId: string; onBack
     setPrevCourseId(courseId);
     setUserSelectedVideoId(null);
     setIsPlayerExpanded(false);
+  }
+  // Honor deep-link ?video= changes when navigating to a timestamped note/bookmark
+  const [prevRequestedVideoId, setPrevRequestedVideoId] = useState<string | null>(requestedVideoId);
+  if (requestedVideoId !== prevRequestedVideoId) {
+    setPrevRequestedVideoId(requestedVideoId);
+    if (requestedVideoId) {
+      setUserSelectedVideoId(requestedVideoId);
+    }
   }
   // Latch the auto-picked starting video once data arrives so completing a
   // lesson never unexpectedly yanks the active player to another video.
@@ -1103,6 +1130,7 @@ export function StudentLearning({ courseId, onBack }: { courseId: string; onBack
   }
 
   if (error && !data) {
+    const isLocked = /purchase|access|locked/i.test(error);
     return (
       <div className="learn-shell min-h-screen bg-muted/30 lg:pl-14">
         <LearningLeftSidebar />
@@ -1111,10 +1139,10 @@ export function StudentLearning({ courseId, onBack }: { courseId: string; onBack
             <ArrowLeft className="h-4 w-4 rtl-mirror" /> {t("learning.backToCourses")}
           </Button>
           <EmptyState
-            icon={<AlertTriangle className="h-5 w-5" />}
-            title={t("learning.couldntOpenCourse")}
+            icon={isLocked ? <Lock className="h-5 w-5" /> : <AlertTriangle className="h-5 w-5" />}
+            title={isLocked ? t("courses.purchaseRequiredTitle") : t("learning.couldntOpenCourse")}
             description={error}
-            action={<Button onClick={onBack}>{t("learning.backToCourses")}</Button>}
+            action={<Button onClick={onBack}>{t("nav.allCourses")}</Button>}
           />
         </div>
       </div>
@@ -1259,7 +1287,7 @@ export function StudentLearning({ courseId, onBack }: { courseId: string; onBack
               <Badge
                 className={
                   course.accessType === "FREE"
-                    ? "bg-teal-50 text-teal-700 border-transparent text-[10px] px-1.5 py-0 h-4"
+                    ? "bg-success/15 text-success border-transparent text-[10px] px-1.5 py-0 h-4"
                     : "bg-primary text-primary-foreground border-transparent text-[10px] px-1.5 py-0 h-4"
                 }
               >
@@ -1269,18 +1297,20 @@ export function StudentLearning({ courseId, onBack }: { courseId: string; onBack
           </div>
 
           {/* Top-right: mobile curriculum sheet trigger, language switcher, chapter prev/next */}
-          <div className="flex flex-wrap shrink-0 items-center gap-2 self-start">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setCurriculumOpen(true)}
-              className="lg:hidden h-10 gap-1.5 rounded-full border-border bg-card px-3 text-xs font-medium shadow-sm hover:bg-muted whitespace-nowrap"
-            >
-              <ListChecks className="h-4 w-4 text-primary" />
-              <span>{t("learning.curriculum")}</span>
-            </Button>
-            <div className="lg:hidden">
-              <LanguageSwitcher compact />
+          <div className="flex flex-wrap shrink-0 items-center justify-between sm:justify-start gap-2 w-full sm:w-auto self-start">
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setCurriculumOpen(true)}
+                className="lg:hidden h-9 gap-1.5 rounded-full border-border bg-card px-3 text-xs font-medium shadow-sm hover:bg-muted whitespace-nowrap"
+              >
+                <ListChecks className="h-4 w-4 text-primary" />
+                <span>{t("learning.curriculum")}</span>
+              </Button>
+              <div className="lg:hidden">
+                <LanguageSwitcher compact />
+              </div>
             </div>
             {(prevVideo || nextVideo) && (
               <div className="flex items-center gap-2">
@@ -1293,7 +1323,7 @@ export function StudentLearning({ courseId, onBack }: { courseId: string; onBack
                     size="sm"
                     onClick={() => prevVideo && setUserSelectedVideoId(prevVideo.id)}
                     disabled={!prevVideo}
-                    className="h-10 sm:h-8 gap-1.5 rounded-full border-border bg-card px-3 text-xs font-medium shadow-sm hover:bg-muted"
+                    className="h-9 sm:h-8 gap-1.5 rounded-full border-border bg-card px-3 text-xs font-medium shadow-sm hover:bg-muted"
                     aria-label={t("learning.prevLesson")}
                   >
                     <ChevronLeft className="h-4 w-4 rtl-mirror" />
@@ -1303,7 +1333,7 @@ export function StudentLearning({ courseId, onBack }: { courseId: string; onBack
                     size="sm"
                     onClick={() => nextVideo && setUserSelectedVideoId(nextVideo.id)}
                     disabled={!nextVideo}
-                    className="h-10 sm:h-8 gap-1.5 rounded-full bg-primary px-3 text-xs font-medium text-primary-foreground shadow-sm transition-colors hover:bg-primary/90"
+                    className="h-9 sm:h-8 gap-1.5 rounded-full bg-primary px-3 text-xs font-medium text-primary-foreground shadow-sm transition-colors hover:bg-primary/90"
                     aria-label={t("learning.nextLesson")}
                   >
                     <span className="hidden sm:inline">Next</span>
@@ -1324,6 +1354,13 @@ export function StudentLearning({ courseId, onBack }: { courseId: string; onBack
             topicTitle={activeTopic?.title || null}
             courseId={course.id}
             topicId={activeTopic?.id || null}
+            initialSeekTime={
+              deepLinkTimestamp !== null &&
+              (!requestedVideoId || requestedVideoId === activeVideo.id)
+                ? deepLinkTimestamp
+                : null
+            }
+            controlsRef={playerControlsRef}
             onProgress={handleProgressUpdate}
             onAssessmentUpdate={handleAssessmentUpdate}
             onExpandedChange={setIsPlayerExpanded}
@@ -1338,7 +1375,7 @@ export function StudentLearning({ courseId, onBack }: { courseId: string; onBack
         )}
 
         {/* ─── 4-Tab Interface below video ─── */}
-        <Tabs defaultValue="overview" className="gap-0">
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="gap-0">
           <div className="border-b border-border overflow-x-auto scrollbar-thin">
             <TabsList className="bg-transparent border-0 p-0 h-auto gap-0 flex-nowrap">
               <TabsTrigger
@@ -1369,7 +1406,7 @@ export function StudentLearning({ courseId, onBack }: { courseId: string; onBack
                 <FileText className="h-3.5 w-3.5" />
                 {t("learning.tab.resources")}
                 {(course.materials.length > 0 || (activeTopic && activeTopic.materials.length > 0)) && (
-                  <Badge variant="outline" className="ml-0.5 text-[10px] px-1.5 py-0 h-4 border-border text-muted-foreground">
+                  <Badge variant="outline" className="ms-0.5 text-[10px] px-1.5 py-0 h-4 border-border text-muted-foreground">
                     {course.materials.length + (activeTopic?.materials.length || 0)}
                   </Badge>
                 )}
@@ -1403,7 +1440,7 @@ export function StudentLearning({ courseId, onBack }: { courseId: string; onBack
                         <XCircle className="h-3 w-3" /> Failed
                       </Badge>
                     ) : isVideoFullyCompleted(activeVideo) ? (
-                      <Badge className="bg-teal-50 text-teal-700 border-transparent gap-1">
+                      <Badge className="bg-success/15 text-success border-transparent gap-1">
                         <CheckCircle2 className="h-3 w-3" /> {t("common.completed")}
                       </Badge>
                     ) : activeVideo.progress?.isCompleted && activeVideo.hasQuestions ? (
@@ -1438,9 +1475,9 @@ export function StudentLearning({ courseId, onBack }: { courseId: string; onBack
                 courseId={course.id}
                 topicId={activeTopic?.id || null}
                 videoTitle={activeVideo.title}
-                canCaptureTimestamp={false}
-                getCurrentTime={() => 0}
-                seekTo={() => {}}
+                canCaptureTimestamp={true}
+                getCurrentTime={() => playerControlsRef.current?.getCurrentTime() ?? 0}
+                seekTo={(seconds) => playerControlsRef.current?.seekTo(seconds)}
               />
             )}
           </TabsContent>
@@ -1518,6 +1555,8 @@ function VideoPlayer({
   topicTitle,
   courseId,
   topicId,
+  initialSeekTime = null,
+  controlsRef,
   onProgress,
   onAssessmentUpdate,
   onExpandedChange,
@@ -1528,6 +1567,11 @@ function VideoPlayer({
   topicTitle: string | null;
   courseId: string;
   topicId: string | null;
+  initialSeekTime?: number | null;
+  controlsRef?: React.MutableRefObject<{
+    getCurrentTime: () => number;
+    seekTo: (seconds: number) => void;
+  } | null>;
   onProgress: (update: {
     videoId: string;
     progress: VideoProgressInfo;
@@ -1563,10 +1607,12 @@ function VideoPlayer({
       video.progress?.watchTimeSeconds || 0,
       useLocal ? local!.watchTimeSeconds : 0
     );
-    // If the video was already completed at its end, start from 0 on rewatch;
-    // otherwise resume right where the student stopped.
-    const resumePos =
-      video.progress?.isCompleted && knownDur > 3 && rawPos >= knownDur - 3
+    // If a deep-link timestamp (`?t=`) was provided, start there; otherwise if the
+    // video was already completed at its end, start from 0 on rewatch; else resume.
+    const hasDeepLink = typeof initialSeekTime === "number" && Number.isFinite(initialSeekTime) && initialSeekTime >= 0;
+    const resumePos = hasDeepLink
+      ? initialSeekTime
+      : video.progress?.isCompleted && knownDur > 3 && rawPos >= knownDur - 3
         ? 0
         : rawPos;
 
@@ -1574,7 +1620,7 @@ function VideoPlayer({
       resumePos,
       watchTime,
       duration: knownDur,
-      localWasNewer: useLocal && rawPos > 0,
+      localWasNewer: !hasDeepLink && useLocal && rawPos > 0,
     };
     // Only compute once on mount per video.id (VideoPlayer is keyed by video.id)
   }, [video.id]);
@@ -2689,6 +2735,37 @@ function VideoPlayer({
     applySeekUpdate(clamped);
   };
 
+  // Expose real timestamp reader and seek handler to parent (for VideoNotesPanel)
+  const handleSeekToRef = useRef(handleSeekTo);
+  handleSeekToRef.current = handleSeekTo;
+
+  useEffect(() => {
+    if (!controlsRef) return;
+    controlsRef.current = {
+      getCurrentTime: () => getEffectivePosition(),
+      seekTo: (seconds: number) => handleSeekToRef.current(seconds),
+    };
+    return () => {
+      controlsRef.current = null;
+    };
+  }, [controlsRef, getEffectivePosition]);
+
+  // If deep-link `?t=` changes while already viewing the same video, seek immediately
+  const prevInitialSeekRef = useRef<number | null>(initialSeekTime);
+  useEffect(() => {
+    if (
+      typeof initialSeekTime === "number" &&
+      Number.isFinite(initialSeekTime) &&
+      initialSeekTime >= 0 &&
+      initialSeekTime !== prevInitialSeekRef.current
+    ) {
+      prevInitialSeekRef.current = initialSeekTime;
+      handleSeekToRef.current(initialSeekTime);
+    } else {
+      prevInitialSeekRef.current = initialSeekTime;
+    }
+  }, [initialSeekTime]);
+
   const handleSkipBy = (delta: number) => {
     const base = Math.max(0, getEffectivePosition() || uiTime);
     handleSeekTo(base + delta);
@@ -3119,7 +3196,7 @@ function VideoPlayer({
             )}
             {assessmentStatusBadge}
             {lessonCompleted ? (
-              <Badge className="bg-teal-50 text-teal-700 border-transparent">
+              <Badge className="bg-success/15 text-success border-transparent">
                 <CheckCircle2 className="h-3 w-3" /> Completed
               </Badge>
             ) : hasFailedAssessment ? (
@@ -3815,7 +3892,7 @@ function AssignmentPanel({
                   <div className="flex items-center gap-2">
                     {isBrowserPreviewableDoc(assignment.fileUrl) && (
                       <a
-                        href={assignment.fileUrl}
+                        href={normalizeUploadUrl(assignment.fileUrl)}
                         target="_blank"
                         rel="noreferrer"
                         className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline"
@@ -3830,15 +3907,20 @@ function AssignmentPanel({
                 </div>
                 {isImageDoc(assignment.fileUrl) ? (
                   <div className="overflow-hidden rounded-lg border border-border bg-muted/20 p-2">
-                    <img
-                      src={assignment.fileUrl}
+                    <SafeImage
+                      src={normalizeUploadUrl(assignment.fileUrl)}
                       alt={assignment.title || "Assignment Brief"}
                       className="max-h-[360px] w-full object-contain"
+                      fallback={
+                        <div className="py-6 text-center text-xs text-muted-foreground">
+                          Preview unavailable — use Download above to view this file.
+                        </div>
+                      }
                     />
                   </div>
                 ) : isBrowserPreviewableDoc(assignment.fileUrl) ? (
                   <iframe
-                    src={assignment.fileUrl}
+                    src={normalizeUploadUrl(assignment.fileUrl)}
                     title={assignment.title || "Assignment Brief"}
                     className="w-full h-[360px] rounded-lg border border-border bg-background"
                   />

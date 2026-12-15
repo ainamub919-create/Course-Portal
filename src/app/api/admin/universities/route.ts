@@ -65,7 +65,7 @@ export async function GET(req: Request) {
     const authErr = await handleAuthError(e);
     if (authErr) return authErr;
     console.error("[admin/universities GET]", e);
-    return errorResponse("Failed to load universities", 500);
+    return errorResponse("Failed to load institutes", 500);
   }
 }
 
@@ -203,6 +203,6 @@ export async function POST(req: Request) {
     const authErr = await handleAuthError(e);
     if (authErr) return authErr;
     console.error("[admin/universities POST]", e);
-    return errorResponse("Failed to create university", 500);
+    return errorResponse("Failed to create institute", 500);
   }
 }

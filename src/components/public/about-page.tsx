@@ -59,21 +59,21 @@ export function AboutPage() {
               {t("about.missionDesc2")}
             </p>
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4">
             {[
               { icon: Users, value: (statsData?.students ?? 0).toLocaleString(), label: t("about.activeLearners") },
               { icon: BookOpen, value: (statsData?.courses ?? 0).toLocaleString(), label: t("about.publishedCourses") },
               { icon: Video, value: (statsData?.lessons ?? 0).toLocaleString(), label: t("about.videoLessons") },
               { icon: Award, value: (statsData?.certificates ?? 0).toLocaleString(), label: t("about.certificatesIssuedShort") },
             ].map((s) => (
-              <Card key={s.label} className="p-5 text-center shadow-sm transition-all duration-200 hover:shadow-md">
+              <Card key={s.label} className="p-4 sm:p-5 text-center shadow-sm transition-all duration-200 hover:shadow-md">
                 <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-lg bg-soft-sage text-accent">
                   <s.icon className="h-5 w-5" />
                 </div>
-                <p className="font-heading text-2xl font-bold tabular-nums tracking-tight text-foreground">
+                <p className="font-heading text-xl sm:text-2xl font-bold tabular-nums tracking-tight text-foreground">
                   {s.value}
                 </p>
-                <p className="mt-1 text-xs text-muted-foreground">{s.label}</p>
+                <p className="mt-1 text-xs text-muted-foreground leading-snug">{s.label}</p>
               </Card>
             ))}
           </div>
@@ -89,7 +89,7 @@ export function AboutPage() {
               {t("about.completeJourney")}
             </h2>
           </div>
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-4">
             {[
               { icon: GraduationCap, title: t("about.registerPlan"), desc: t("about.registerPlanDesc") },
               { icon: Video, title: t("about.watchTrack"), desc: t("about.watchTrackDesc") },

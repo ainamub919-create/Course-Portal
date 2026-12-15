@@ -16,6 +16,7 @@ export interface CertificateData {
   instructorName?: string | null;
   instructorSignatureUrl?: string | null;
   issueDate: string;
+  layout?: "CLASSIC" | "MODERN" | "MINIMAL" | null;
 }
 
 export function buildCertificateHtml(
@@ -23,6 +24,7 @@ export function buildCertificateHtml(
   opts: { forPrint?: boolean; backHref?: string } = {}
 ): string {
   const { forPrint = false, backHref } = opts;
+  const layout = (cert.layout || "CLASSIC").toLowerCase();
   const appName = (cert.appName || cert.organizationName || "CourseLearn").trim();
   const universityName = cert.universityName?.trim() || null;
   const instructorName = cert.instructorName?.trim() || null;
@@ -111,14 +113,14 @@ export function buildCertificateHtml(
     position: relative;
     box-shadow: 0 12px 40px rgba(15,23,42,0.12);
   }
-  /* Outer + inner border frame */
-  .cert::before {
+  /* Layout: Classic (default) */
+  .cert-classic::before {
     content: ""; position: absolute;
     inset: 16px;
     border: 2px solid #172554;
     pointer-events: none;
   }
-  .cert::after {
+  .cert-classic::after {
     content: ""; position: absolute;
     inset: 22px;
     border: 1px solid #0F766E;
@@ -133,6 +135,39 @@ export function buildCertificateHtml(
   .corner.tr { top: 28px; right: 28px; border-left: none; border-bottom: none; }
   .corner.bl { bottom: 28px; left: 28px; border-right: none; border-top: none; }
   .corner.br { bottom: 28px; right: 28px; border-left: none; border-top: none; }
+
+  /* Layout: Modern */
+  .cert-modern {
+    border: 2px solid #0F766E;
+    border-radius: 16px;
+    overflow: hidden;
+  }
+  .cert-modern::before {
+    content: ""; position: absolute;
+    top: 0; left: 0; right: 0; height: 8px;
+    background: linear-gradient(90deg, #172554, #0F766E, #D49C2F);
+    pointer-events: none;
+  }
+  .cert-modern .corner { display: none; }
+  .cert-modern .org { border-radius: 8px; }
+
+  /* Layout: Minimal */
+  .cert-minimal {
+    border: 1px solid #CBD5E1;
+    border-radius: 6px;
+    box-shadow: 0 4px 20px rgba(15,23,42,0.06);
+  }
+  .cert-minimal .corner { display: none; }
+  .cert-minimal .org {
+    border: none;
+    background: transparent;
+    padding: 0;
+  }
+  .cert-minimal .divider {
+    width: 48px;
+    height: 1px;
+    background: #94A3B8;
+  }
 
   .inner { position: relative; z-index: 1; text-align: center; }
 
@@ -303,7 +338,7 @@ export function buildCertificateHtml(
          </div>`
       : ``
   }
-  <div class="cert" role="img" aria-label="Certificate of completion for ${esc(
+  <div class="cert cert-${escAttr(layout)}" role="img" aria-label="Certificate of completion for ${esc(
     cert.studentName
   )}">
     <span class="corner tl"></span>
@@ -344,7 +379,7 @@ export function buildCertificateHtml(
           <p class="meta-value">${esc(cert.issueDate)}</p>
           ${
             universityName
-              ? `<p class="meta-label" style="margin-top:14px;">University</p>
+              ? `<p class="meta-label" style="margin-top:14px;">Institute</p>
                  <p class="meta-value">${esc(universityName)}</p>`
               : `<p class="meta-label" style="margin-top:14px;">Issued By</p>
                  <p class="meta-value">${esc(cert.organizationName || appName)}</p>`

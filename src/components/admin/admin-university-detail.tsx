@@ -122,7 +122,7 @@ export function AdminUniversityDetail({
           <Skeleton className="h-6 w-32" />
         </div>
         <Skeleton className="h-40 w-full rounded-xl" />
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-3 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
           {Array.from({ length: 4 }).map((_, i) => (
             <Skeleton key={i} className="h-24 rounded-xl" />
           ))}
@@ -136,16 +136,21 @@ export function AdminUniversityDetail({
     return (
       <div className="space-y-4">
         <Button variant="ghost" size="sm" onClick={onBack} className="gap-2">
-          <ArrowLeft className="h-4 w-4" /> {t("common.back")}
+          <ArrowLeft className="h-4 w-4 rtl-mirror" /> {t("common.back")}
         </Button>
         <EmptyState
           icon={<Building2 className="h-5 w-5" />}
           title={t("common.error")}
           description={error}
           action={
-            <Button onClick={onBack} className="gap-2">
-              <ArrowLeft className="h-4 w-4" /> {t("common.back")}
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button onClick={onBack} className="gap-2">
+                <ArrowLeft className="h-4 w-4 rtl-mirror" /> {t("common.back")}
+              </Button>
+              <Button variant="outline" onClick={() => refetch()}>
+                {t("common.retry")}
+              </Button>
+            </div>
           }
         />
       </div>
@@ -158,7 +163,7 @@ export function AdminUniversityDetail({
     <div className="space-y-6 animate-page-in">
       {/* Back button */}
       <Button variant="ghost" size="sm" onClick={onBack} className="gap-2 text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="h-4 w-4" /> {t("common.back")}
+        <ArrowLeft className="h-4 w-4 rtl-mirror" /> {t("common.back")}
       </Button>
 
       {/* ─── University Header ─── */}
@@ -173,28 +178,28 @@ export function AdminUniversityDetail({
             }}
           />
         </div>
-        <CardContent className="relative -mt-12 p-0">
-          <div className="px-5 pb-5">
+        <CardContent className="relative -mt-10 sm:-mt-12 p-0">
+          <div className="px-4 sm:px-5 pb-5">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-              <div className="flex items-end gap-4">
+              <div className="flex items-end gap-3 sm:gap-4 min-w-0">
                 {/* Logo */}
                 <UniversityLogo
                   src={university.logo}
                   alt={`${university.name} logo`}
-                  className="h-20 w-20 rounded-xl bg-background object-contain p-1.5 ring-4 ring-background shadow-md"
+                  className="h-16 w-16 sm:h-20 sm:w-20 shrink-0 rounded-xl bg-background object-contain p-1.5 ring-4 ring-background shadow-md"
                   fallback={
-                    <div className="flex h-20 w-20 items-center justify-center rounded-xl bg-background text-primary font-heading text-2xl font-bold ring-4 ring-background shadow-md">
+                    <div className="flex h-16 w-16 sm:h-20 sm:w-20 shrink-0 items-center justify-center rounded-xl bg-background text-primary font-heading text-xl sm:text-2xl font-bold ring-4 ring-background shadow-md">
                       {initials || <GraduationCap className="h-7 w-7" />}
                     </div>
                   }
                 />
-                <div className="pb-1">
-                  <p className="text-xs font-medium text-muted-foreground mb-1">
+                <div className="pb-1 min-w-0">
+                  <p className="text-xs font-medium text-muted-foreground mb-1 truncate">
                     {t("admin.learningResources")}
                     {university.level1Name ? ` · ${university.level1Name}` : ""}
                     {university.level2Name ? ` · ${university.level2Name}` : ""}
                   </p>
-                  <h1 className="font-heading text-2xl font-bold text-foreground">
+                  <h1 className="font-heading text-xl sm:text-2xl font-bold text-foreground">
                     {university.name}
                   </h1>
                   {university.description && (
@@ -270,7 +275,7 @@ export function AdminUniversityDetail({
       </div>
 
       {/* ─── Stats Cards ─── */}
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-3 lg:grid-cols-4 stagger-children">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4 stagger-children">
         <StatCard
           icon={<BookOpen className="h-5 w-5" />}
           label={t("dashboard.totalPublishedCourses")}
@@ -299,17 +304,17 @@ export function AdminUniversityDetail({
 
       {/* ─── Courses Section ─── */}
       <div>
-        <div className="mb-4 flex items-center justify-between">
-          <div>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0">
             <h2 className="font-heading text-xl font-semibold text-foreground">{t("common.courses")}</h2>
-            <p className="text-sm text-muted-foreground mt-0.5">
+            <p className="text-sm text-muted-foreground mt-0.5 truncate">
               {university.name}
             </p>
           </div>
           <Button
             variant="outline"
             size="sm"
-            className="gap-2"
+            className="gap-2 shrink-0"
             onClick={() => navigate(["admin", "courses"])}
           >
             <BookOpen className="h-4 w-4" /> {t("courses.viewInCourses")}
@@ -430,16 +435,16 @@ function StatCard({
   const toneClass =
     tone === "forest" ? "bg-primary/10 text-primary" : "bg-soft-sage text-accent";
   return (
-    <Card className="border-border p-4 sm:p-5 shadow-sm transition-all duration-200 hover:shadow-md overflow-hidden">
-      <div className="flex items-center gap-3 min-w-0">
+    <Card className="h-full border-border p-4 sm:p-5 shadow-sm transition-all duration-200 hover:shadow-md overflow-hidden">
+      <div className="flex items-start gap-3 min-w-0">
         <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${toneClass} shrink-0`}>
           {icon}
         </div>
-        <div className="min-w-0">
-          <p className="font-heading text-xl sm:text-2xl font-bold text-foreground leading-none truncate">
+        <div className="min-w-0 flex-1">
+          <p className="font-heading text-xl sm:text-2xl font-bold text-foreground leading-none tabular-nums">
             {value.toLocaleString()}
           </p>
-          <p className="text-xs font-medium text-muted-foreground mt-1.5 truncate">{label}</p>
+          <p className="text-xs font-medium text-muted-foreground mt-1.5 line-clamp-2 leading-snug">{label}</p>
         </div>
       </div>
     </Card>

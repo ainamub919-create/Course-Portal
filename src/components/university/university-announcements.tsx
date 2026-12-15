@@ -42,6 +42,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/shared/empty-state";
+import { SafeImage } from "@/components/shared/safe-image";
 import { useApiFetch, apiPost, authFetch } from "@/hooks/use-api";
 import { useAppStore } from "@/stores/app-store";
 import { useI18n } from "@/lib/i18n/store";
@@ -258,6 +259,11 @@ export function UniversityAnnouncements() {
           icon={<Megaphone className="h-5 w-5" />}
           title={t("common.error")}
           description={error}
+          action={
+            <Button variant="outline" onClick={() => refetch()}>
+              {t("common.retry")}
+            </Button>
+          }
         />
       ) : announcements.length === 0 ? (
         <EmptyState
@@ -700,15 +706,12 @@ function AnnouncementFormDialog({
             </Label>
             <div className="flex items-center gap-3">
               <div className="h-16 w-16 overflow-hidden rounded-lg bg-muted flex items-center justify-center shrink-0 ring-1 ring-border">
-                {previewUrl ? (
-                  <img
-                    src={previewUrl}
-                    alt=""
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  <FileImage className="h-5 w-5 text-muted-foreground" />
-                )}
+                <SafeImage
+                  src={previewUrl}
+                  alt=""
+                  className="h-full w-full object-cover"
+                  fallback={<FileImage className="h-5 w-5 text-muted-foreground" />}
+                />
               </div>
               <div className="flex-1 space-y-1.5">
                 <label className="inline-flex items-center gap-1.5 cursor-pointer text-xs text-accent hover:underline">

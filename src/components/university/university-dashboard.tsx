@@ -108,8 +108,8 @@ export function UniversityDashboard() {
       <div
         data-open={sidebarOpen ? "true" : "false"}
         className={cn(
-          "portal-drawer fixed inset-y-0 left-0 z-50 w-64 transform transition-transform lg:translate-x-0",
-          sidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
+          "portal-drawer fixed inset-y-0 left-0 rtl:left-auto rtl:right-0 z-50 w-64 transform transition-transform lg:translate-x-0 rtl:lg:translate-x-0",
+          sidebarOpen ? "translate-x-0" : "-translate-x-full rtl:translate-x-full lg:translate-x-0 rtl:lg:translate-x-0"
         )}
       >
         <UniversitySidebar onNavigate={() => setSidebarOpen(false)} />

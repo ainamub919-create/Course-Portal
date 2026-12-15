@@ -144,18 +144,18 @@ export function StudentDiscussions() {
       {/* ─── Search + filter ─── */}
       <div className="flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+          <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t("discussions.searchPlaceholder")}
-            className="pl-9"
+            className="ps-9 pe-9"
             aria-label={t("discussions.searchDiscussions")}
           />
           {search && (
             <button
               onClick={() => setSearch("")}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground"
+              className="absolute end-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground"
               aria-label={t("discussions.clearSearch")}
             >
               <X className="h-4 w-4" />
@@ -201,7 +201,7 @@ export function StudentDiscussions() {
                 onClick={() => navigate(["student", "courses"])}
                 className="gap-2"
               >
-                {t("discussions.browseCourses")} <ChevronRight className="h-4 w-4" />
+                {t("discussions.browseCourses")} <ChevronRight className="h-4 w-4 rtl-mirror" />
               </Button>
             ) : (
               <Button
@@ -354,7 +354,7 @@ function DiscussionRow({
             </div>
           </div>
 
-          <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0 mt-1 group-hover:text-accent group-hover:translate-x-0.5 transition-all" />
+          <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0 mt-1 group-hover:text-accent group-hover:translate-x-0.5 transition-all rtl-mirror" />
         </div>
       </CardContent>
     </Card>

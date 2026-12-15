@@ -5,6 +5,8 @@ import {
   handleAuthError,
   errorResponse,
 } from "@/lib/auth";
+import { evaluateCourseAvailability } from "@/lib/course-utils";
+
 export async function GET(
   _req: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -13,10 +15,8 @@ export async function GET(
     const user = await requireStudent();
     const { id } = await params;
 
-    // ─── Fetch course + subscription IN PARALLEL (saves ~2s vs sequential) ───
-    // Include planAccess so we can check access inline (avoids canStudentAccessCourse
-    // making 3 separate queries that duplicate this data).
-    const [course, subscription] = await Promise.all([
+    // ─── Fetch course + purchase + prior progress IN PARALLEL ───
+    const [course, purchase, priorProgress] = await Promise.all([
       db.course.findUnique({
         where: { id },
         include: {
@@ -43,26 +43,34 @@ export async function GET(
             orderBy: { createdAt: "desc" },
           },
           certificateTemplate: true,
-          planAccess: { select: { planId: true } },
         },
       }),
-      db.subscription.findFirst({
-        where: { studentId: user.id, status: "ACTIVE", expiryDate: { gt: new Date() } },
-        orderBy: { createdAt: "desc" },
-        select: { planId: true },
+      db.coursePurchase.findUnique({
+        where: { studentId_courseId: { studentId: user.id, courseId: id } },
+        select: { id: true, purchasedAt: true },
+      }),
+      db.videoProgress.findFirst({
+        where: { studentId: user.id, video: { courseId: id } },
+        select: { id: true },
       }),
     ]);
 
     if (!course) return errorResponse("Course not found", 404);
 
-    // ─── Inline access check (replaces canStudentAccessCourse) ───
-    if (course.accessType !== "FREE") {
-      if (!subscription) {
-        return errorResponse("No active subscription", 403, "NO_ACCESS");
-      }
-      if (!course.planAccess.some((pa) => pa.planId === subscription.planId)) {
-        return errorResponse("Your plan does not include this course", 403, "NO_ACCESS");
-      }
+    // ─── Access check: published + schedule + FREE or purchased PAID courses ───
+    const isFree = course.accessType === "FREE" || (course.price ?? 0) <= 0;
+    const isEnrolled = Boolean(purchase) || (isFree && Boolean(priorProgress));
+    const availability = evaluateCourseAvailability(course, { isEnrolled });
+
+    if (!availability.canAccessContent) {
+      return errorResponse(
+        availability.lockReason ||
+          (!isFree && !purchase
+            ? "Purchase this course to access its content"
+            : "Course is currently unavailable"),
+        403,
+        "NO_ACCESS"
+      );
     }
 
     // ─── Fetch all student data IN PARALLEL (4 queries at once vs sequential) ───

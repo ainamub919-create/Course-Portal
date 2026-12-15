@@ -199,7 +199,17 @@ export function AdminSubmissions() {
             ))}
           </div>
         ) : error ? (
-          <EmptyState className="m-4" icon={<Inbox className="h-5 w-5" />} title={t("common.error")} description={error} />
+          <EmptyState
+            className="m-4"
+            icon={<Inbox className="h-5 w-5" />}
+            title={t("common.error")}
+            description={error}
+            action={
+              <Button variant="outline" onClick={() => refetch()}>
+                {t("common.retry")}
+              </Button>
+            }
+          />
         ) : submissions.length === 0 ? (
           <EmptyState
             className="m-4"
@@ -318,7 +328,7 @@ function SubmissionDetailDialog({
   onReviewed: () => void;
 }) {
   const { t } = useI18n();
-  const { data, loading, error } = useApiFetch<{ submission: SubmissionDetail }>(
+  const { data, loading, error, refetch } = useApiFetch<{ submission: SubmissionDetail }>(
     submissionId ? `/api/admin/submissions/${submissionId}` : null,
     { skip: !submissionId }
   );
@@ -387,7 +397,16 @@ function SubmissionDetailDialog({
             <Skeleton className="h-20 w-full" />
           </div>
         ) : error ? (
-          <EmptyState icon={<Inbox className="h-5 w-5" />} title={t("common.error")} description={error} />
+          <EmptyState
+            icon={<Inbox className="h-5 w-5" />}
+            title={t("common.error")}
+            description={error}
+            action={
+              <Button variant="outline" onClick={() => refetch()}>
+                {t("common.retry")}
+              </Button>
+            }
+          />
         ) : s ? (
           <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-1 scrollbar-thin">
             {/* Student info */}

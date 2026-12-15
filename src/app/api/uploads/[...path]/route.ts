@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { promises as fs } from "fs";
 import path from "path";
+import { db } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
@@ -108,18 +109,42 @@ async function serveUpload(
       return new Response("Not found", { status: 404 });
     }
 
-    let stat;
+    const pathKey = segments.join("/");
+    let diskExists = false;
+    let totalSize = 0;
+    let dbBuffer: Buffer | null = null;
+    let dbMime: string | null = null;
+
     try {
-      stat = await fs.stat(filePath);
-      if (!stat.isFile()) {
-        return new Response("Not found", { status: 404 });
+      const stat = await fs.stat(filePath);
+      if (stat.isFile()) {
+        diskExists = true;
+        totalSize = stat.size;
       }
     } catch {
-      return new Response("Not found", { status: 404 });
+      diskExists = false;
+    }
+
+    if (!diskExists) {
+      const stored = await db.storedFile.findUnique({
+        where: { pathKey },
+        select: { data: true, mimeType: true, size: true },
+      });
+      if (!stored) {
+        return new Response("Not found", { status: 404 });
+      }
+      dbBuffer = Buffer.from(stored.data);
+      dbMime = stored.mimeType;
+      totalSize = dbBuffer.length;
+
+      // Warm local disk cache asynchronously so subsequent range requests stream from disk
+      fs.mkdir(path.dirname(filePath), { recursive: true })
+        .then(() => fs.writeFile(filePath, dbBuffer!))
+        .catch(() => {});
     }
 
     const ext = path.extname(filePath).toLowerCase();
-    const contentType = MIME_MAP[ext] || "application/octet-stream";
+    const contentType = MIME_MAP[ext] || dbMime || "application/octet-stream";
     const url = new URL(req.url);
     const forceDownload = url.searchParams.get("download") === "1";
     const requestedName = url.searchParams.get("filename");
@@ -139,7 +164,6 @@ async function serveUpload(
         : "public, max-age=31536000, immutable",
     };
 
-    const totalSize = stat.size;
     const rangeHeader = req.headers.get("range");
 
     if (rangeHeader && (VIDEO_EXT.has(ext) || totalSize > 0)) {
@@ -176,11 +200,16 @@ async function serveUpload(
           return new Response(null, { status: 206, headers });
         }
 
+        if (dbBuffer) {
+          const slice = dbBuffer.subarray(start, end + 1);
+          return new Response(new Uint8Array(slice), { status: 206, headers });
+        }
+
         const fh = await fs.open(filePath, "r");
         try {
           const buf = Buffer.alloc(chunkSize);
           await fh.read(buf, 0, chunkSize, start);
-          return new Response(buf, { status: 206, headers });
+          return new Response(new Uint8Array(buf), { status: 206, headers });
         } finally {
           await fh.close();
         }
@@ -196,8 +225,8 @@ async function serveUpload(
       return new Response(null, { status: 200, headers });
     }
 
-    const fileBuffer = await fs.readFile(filePath);
-    return new Response(fileBuffer, { status: 200, headers });
+    const fileBuffer = dbBuffer ?? (await fs.readFile(filePath));
+    return new Response(new Uint8Array(fileBuffer), { status: 200, headers });
   } catch (err) {
     console.error("[api/uploads GET]", err);
     return new Response("Failed to read file", { status: 500 });

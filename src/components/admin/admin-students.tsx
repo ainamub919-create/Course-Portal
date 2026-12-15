@@ -61,10 +61,10 @@ import { useApiFetch, apiPost } from "@/hooks/use-api";
 import { useAppStore } from "@/stores/app-store";
 import { useI18n } from "@/lib/i18n/store";
 import { toast } from "@/hooks/use-toast";
-import { formatDate, formatDateTime, type SubscriptionPlanPublic } from "@/types";
+import { formatDate, formatPrice } from "@/types";
 import {
   Users, Search, Plus, MoreHorizontal, Eye, Pencil, Trash2, Mail,
-  Phone, Calendar, Shield, Award, ClipboardList, BookOpen, User as UserIcon,
+  Phone, Calendar, ShoppingBag, Award, ClipboardList, BookOpen, User as UserIcon,
 } from "lucide-react";
 
 interface StudentRow {
@@ -73,21 +73,13 @@ interface StudentRow {
   email: string;
   phone: string | null;
   createdAt: string;
-  subscription: {
-    planName: string;
-    startDate: string;
-    expiryDate: string;
-    status: "ACTIVE" | "EXPIRED";
-    planId: string;
-  } | null;
+  purchasedCoursesCount: number;
+  totalSpent: number;
+  certificatesCount: number;
 }
 
 interface StudentsResponse {
   students: StudentRow[];
-}
-
-interface PlansResponse {
-  plans: SubscriptionPlanPublic[];
 }
 
 interface StudentProfile {
@@ -100,24 +92,23 @@ interface StudentProfile {
     profilePhoto: string | null;
     createdAt: string;
   };
-  subscription: {
+  purchases: {
     id: string;
-    planId: string;
-    planName: string;
-    planPrice: number;
-    planCurrency: string;
-    planDuration: number;
-    planDurationUnit: string;
-    startDate: string;
-    expiryDate: string;
-    status: "ACTIVE" | "EXPIRED";
-  } | null;
+    courseId: string;
+    courseTitle: string;
+    pricePaid: number;
+    currency: string;
+    purchasedAt: string;
+  }[];
   availableCourses: {
     id: string;
     title: string;
     thumbnail: string | null;
     category: string | null;
     accessType: "FREE" | "PAID";
+    price: number;
+    currency: string;
+    isPurchased: boolean;
     accessible: boolean;
   }[];
   submissions: {
@@ -137,6 +128,7 @@ interface StudentProfile {
   }[];
   stats: {
     accessibleCourseCount: number;
+    purchasedCourseCount: number;
     submissionsCount: number;
     certificatesCount: number;
   };
@@ -148,8 +140,6 @@ export function AdminStudents() {
   const { t } = useI18n();
   const query = useAppStore((s) => s.query);
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"ALL" | "ACTIVE" | "EXPIRED">("ALL");
-  const [planFilter, setPlanFilter] = useState<string>("ALL");
   const [page, setPage] = useState(1);
   const [addOpen, setAddOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
@@ -157,17 +147,12 @@ export function AdminStudents() {
   const [deleteTarget, setDeleteTarget] = useState<StudentRow | null>(null);
   const [editTarget, setEditTarget] = useState<StudentRow | null>(null);
 
-  const { data: plansData } = useApiFetch<PlansResponse>("/api/public/plans");
-
-  // Build query string
   const qs = useMemo(() => {
     const p = new URLSearchParams();
     if (search.trim()) p.set("q", search.trim());
-    if (statusFilter !== "ALL") p.set("status", statusFilter);
-    if (planFilter !== "ALL") p.set("planId", planFilter);
     const s = p.toString();
     return s ? `?${s}` : "";
-  }, [search, statusFilter, planFilter]);
+  }, [search]);
 
   const { data, loading, error, refetch } = useApiFetch<StudentsResponse>(
     qs ? `/api/admin/students${qs}` : "/api/admin/students"
@@ -207,41 +192,6 @@ export function AdminStudents() {
                 aria-label={t("common.search")}
               />
             </div>
-            <Select
-              value={statusFilter}
-              onValueChange={(v) => {
-                setStatusFilter(v as "ALL" | "ACTIVE" | "EXPIRED");
-                setPage(1);
-              }}
-            >
-              <SelectTrigger className="h-9 w-full rounded-lg sm:w-[140px]" aria-label={t("common.status")}>
-                <SelectValue placeholder={t("common.allStatuses")} />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="ALL">{t("common.allStatuses")}</SelectItem>
-                <SelectItem value="ACTIVE">{t("common.active")}</SelectItem>
-                <SelectItem value="EXPIRED">{t("common.expired")}</SelectItem>
-              </SelectContent>
-            </Select>
-            <Select
-              value={planFilter}
-              onValueChange={(v) => {
-                setPlanFilter(v);
-                setPage(1);
-              }}
-            >
-              <SelectTrigger className="h-9 w-full rounded-lg sm:w-[180px]" aria-label={t("table.plan")}>
-                <SelectValue placeholder={t("common.subscriptionPlans")} />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="ALL">{t("common.subscriptionPlans")}</SelectItem>
-                {(plansData?.plans || []).map((p) => (
-                  <SelectItem key={p.id} value={p.id}>
-                    {p.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
           </div>
           <Button className="h-9 gap-2" onClick={() => setAddOpen(true)}>
             <Plus className="h-4 w-4" /> {t("dashboard.addStudent")}
@@ -263,6 +213,11 @@ export function AdminStudents() {
             icon={<Users className="h-5 w-5" />}
             title={t("common.error")}
             description={error}
+            action={
+              <Button variant="outline" onClick={() => refetch()}>
+                {t("common.retry")}
+              </Button>
+            }
           />
         ) : students.length === 0 ? (
           <EmptyState
@@ -279,10 +234,10 @@ export function AdminStudents() {
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
                   <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{t("table.student")}</TableHead>
-                  <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{t("table.plan")}</TableHead>
-                  <TableHead className="hidden text-xs font-semibold uppercase tracking-wider text-muted-foreground md:table-cell">{t("table.start")}</TableHead>
-                  <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{t("table.expiry")}</TableHead>
-                  <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{t("common.status")}</TableHead>
+                  <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{t("courses.purchasedCourses")}</TableHead>
+                  <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{t("courses.totalSpent")}</TableHead>
+                  <TableHead className="hidden text-xs font-semibold uppercase tracking-wider text-muted-foreground md:table-cell">{t("common.certificateManagement")}</TableHead>
+                  <TableHead className="hidden text-xs font-semibold uppercase tracking-wider text-muted-foreground sm:table-cell">{t("courses.joined")}</TableHead>
                   <TableHead className="text-right text-xs font-semibold uppercase tracking-wider text-muted-foreground">{t("table.actions")}</TableHead>
                 </TableRow>
               </TableHeader>
@@ -310,26 +265,18 @@ export function AdminStudents() {
                       </div>
                     </TableCell>
                     <TableCell>
-                      {s.subscription ? (
-                        <span className="text-sm font-medium text-foreground">{s.subscription.planName}</span>
-                      ) : (
-                        <Badge variant="outline" className="text-muted-foreground">{t("common.subscriptionPlans")}</Badge>
-                      )}
+                      <Badge variant="outline" className="tabular-nums">
+                        {s.purchasedCoursesCount} {t("common.courses")}
+                      </Badge>
                     </TableCell>
-                    <TableCell className="hidden text-sm text-muted-foreground md:table-cell">
-                      {s.subscription ? formatDate(s.subscription.startDate) : "—"}
+                    <TableCell className="text-sm font-medium text-foreground tabular-nums">
+                      {formatPrice(s.totalSpent || 0, "OMR")}
                     </TableCell>
-                    <TableCell className="text-sm text-muted-foreground">
-                      {s.subscription ? formatDate(s.subscription.expiryDate) : "—"}
+                    <TableCell className="hidden text-sm text-muted-foreground md:table-cell tabular-nums">
+                      {s.certificatesCount}
                     </TableCell>
-                    <TableCell>
-                      {!s.subscription ? (
-                        <Badge variant="outline" className="text-muted-foreground">{t("common.subscriptionPlans")}</Badge>
-                      ) : s.subscription.status === "ACTIVE" ? (
-                        <Badge className="bg-success/15 text-success hover:bg-success/20">{t("common.active")}</Badge>
-                      ) : (
-                        <Badge className="bg-destructive/10 text-destructive hover:bg-destructive/15">{t("common.expired")}</Badge>
-                      )}
+                    <TableCell className="hidden text-sm text-muted-foreground sm:table-cell">
+                      {formatDate(s.createdAt)}
                     </TableCell>
                     <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
                       <DropdownMenu>
@@ -407,7 +354,6 @@ export function AdminStudents() {
       <AddStudentDialog
         open={addOpen}
         onOpenChange={setAddOpen}
-        plans={plansData?.plans || []}
         onCreated={() => {
           refetch();
           toast({ title: t("common.success") });
@@ -419,7 +365,6 @@ export function AdminStudents() {
         open={editOpen}
         onOpenChange={setEditOpen}
         target={editTarget}
-        plans={plansData?.plans || []}
         onSaved={() => {
           refetch();
           toast({ title: t("common.success") });
@@ -432,8 +377,6 @@ export function AdminStudents() {
         onOpenChange={(open) => {
           if (!open) setProfileId(null);
         }}
-        plans={plansData?.plans || []}
-        onAssigned={() => refetch()}
       />
 
       {/* Delete Confirmation */}
@@ -476,19 +419,16 @@ export function AdminStudents() {
 function AddStudentDialog({
   open,
   onOpenChange,
-  plans,
   onCreated,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
-  plans: SubscriptionPlanPublic[];
   onCreated: () => void;
 }) {
   const { t } = useI18n();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [planId, setPlanId] = useState<string>("NONE");
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -496,7 +436,6 @@ function AddStudentDialog({
       setName("");
       setEmail("");
       setPassword("");
-      setPlanId("NONE");
     }
   }, [open]);
 
@@ -511,7 +450,6 @@ function AddStudentDialog({
         name: name.trim(),
         email: email.trim(),
         password,
-        planId: planId === "NONE" ? undefined : planId,
       });
       onCreated();
       onOpenChange(false);
@@ -542,22 +480,6 @@ function AddStudentDialog({
             <Label htmlFor="as-pass" className="text-xs font-medium text-muted-foreground">{t("common.password")}</Label>
             <Input id="as-pass" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder={t("common.password")} className="h-9 rounded-lg" />
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="as-plan" className="text-xs font-medium text-muted-foreground">{t("common.subscriptionPlans")} ({t("common.optional")})</Label>
-            <Select value={planId} onValueChange={setPlanId}>
-              <SelectTrigger id="as-plan" className="w-full h-9 rounded-lg">
-                <SelectValue placeholder={t("common.optional")} />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="NONE">{t("common.optional")}</SelectItem>
-                {plans.map((p) => (
-                  <SelectItem key={p.id} value={p.id}>
-                    {p.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
         </div>
         <DialogFooter>
           <Button variant="outline" className="h-9" onClick={() => onOpenChange(false)}>{t("common.cancel")}</Button>
@@ -580,7 +502,6 @@ function EditStudentDialog({
   open: boolean;
   onOpenChange: (v: boolean) => void;
   target: StudentRow | null;
-  plans: SubscriptionPlanPublic[];
   onSaved: () => void;
 }) {
   const { t } = useI18n();
@@ -655,44 +576,15 @@ function EditStudentDialog({
 function StudentProfileSheet({
   studentId,
   onOpenChange,
-  plans,
-  onAssigned,
 }: {
   studentId: string | null;
   onOpenChange: (v: boolean) => void;
-  plans: SubscriptionPlanPublic[];
-  onAssigned: () => void;
 }) {
   const { t } = useI18n();
   const { data, loading, error, refetch } = useApiFetch<StudentProfile>(
     studentId ? `/api/admin/students/${studentId}` : null,
     { skip: !studentId }
   );
-  const [assignPlanId, setAssignPlanId] = useState<string>("NONE");
-  const [assigning, setAssigning] = useState(false);
-
-  useEffect(() => {
-    setAssignPlanId("NONE");
-  }, [studentId]);
-
-  async function assignPlan() {
-    if (!studentId || !data || assignPlanId === "NONE") return;
-    setAssigning(true);
-    try {
-      await apiPost(`/api/admin/students/${studentId}`, { planId: assignPlanId }, { method: "PUT" });
-      toast({
-        title: t("common.success"),
-        description: data.student.name,
-      });
-      setAssignPlanId("NONE");
-      refetch();
-      onAssigned();
-    } catch {
-      /* toast */
-    } finally {
-      setAssigning(false);
-    }
-  }
 
   const open = !!studentId;
 
@@ -712,7 +604,16 @@ function StudentProfileSheet({
           </div>
         ) : error ? (
           <div className="px-4 pb-6">
-            <EmptyState icon={<UserIcon className="h-5 w-5" />} title={t("common.error")} description={error} />
+            <EmptyState
+              icon={<UserIcon className="h-5 w-5" />}
+              title={t("common.error")}
+              description={error}
+              action={
+                <Button variant="outline" onClick={() => refetch()}>
+                  {t("common.retry")}
+                </Button>
+              }
+            />
           </div>
         ) : data ? (
           <div className="space-y-4 px-4 pb-6">
@@ -742,77 +643,33 @@ function StudentProfileSheet({
               </div>
             </div>
 
-            {/* Subscription */}
+            {/* Purchased Courses */}
             <div className="rounded-xl border border-border bg-card p-4 space-y-3 shadow-sm">
               <div className="flex items-center justify-between">
                 <h4 className="font-heading text-sm font-semibold text-foreground flex items-center gap-1.5">
-                  <Shield className="h-4 w-4 text-accent" /> {t("subscription.mySubscription")}
+                  <ShoppingBag className="h-4 w-4 text-accent" /> {t("courses.purchasedCourses")}
                 </h4>
-                {data.subscription && (
-                  data.subscription.status === "ACTIVE" ? (
-                    <Badge className="bg-success/15 text-success">{t("common.active")}</Badge>
-                  ) : (
-                    <Badge className="bg-destructive/10 text-destructive">{t("common.expired")}</Badge>
-                  )
-                )}
+                <Badge variant="outline" className="tabular-nums">
+                  {data.purchases.length}
+                </Badge>
               </div>
-              {data.subscription ? (
-                <div className="grid grid-cols-2 gap-2 text-sm">
-                  <div>
-                    <p className="text-[11px] uppercase tracking-wider text-muted-foreground">{t("table.plan")}</p>
-                    <p className="font-medium text-foreground mt-0.5">{data.subscription.planName}</p>
-                  </div>
-                  <div>
-                    <p className="text-[11px] uppercase tracking-wider text-muted-foreground">{t("common.price")}</p>
-                    <p className="font-medium text-foreground mt-0.5">
-                      {data.subscription.planPrice.toLocaleString()} {data.subscription.planCurrency} /{" "}
-                      {data.subscription.planDuration} {data.subscription.planDurationUnit.toLowerCase()}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-[11px] uppercase tracking-wider text-muted-foreground">{t("table.start")}</p>
-                    <p className="font-medium text-foreground mt-0.5">{formatDate(data.subscription.startDate)}</p>
-                  </div>
-                  <div>
-                    <p className="text-[11px] uppercase tracking-wider text-muted-foreground">{t("table.expiry")}</p>
-                    <p className="font-medium text-foreground mt-0.5">{formatDate(data.subscription.expiryDate)}</p>
-                  </div>
-                </div>
+              {data.purchases.length === 0 ? (
+                <p className="text-sm text-muted-foreground">{t("empty.noData")}</p>
               ) : (
-                <p className="text-sm text-muted-foreground">{t("subscription.accessExpired")}</p>
+                <ul className="space-y-1.5 max-h-40 overflow-y-auto scrollbar-thin">
+                  {data.purchases.map((p) => (
+                    <li key={p.id} className="flex items-center justify-between gap-2 text-sm py-1">
+                      <div className="min-w-0">
+                        <p className="font-medium text-foreground truncate">{p.courseTitle}</p>
+                        <p className="text-xs text-muted-foreground">{formatDate(p.purchasedAt)}</p>
+                      </div>
+                      <Badge className="bg-primary/10 text-primary border-transparent tabular-nums shrink-0">
+                        {formatPrice(p.pricePaid, p.currency)}
+                      </Badge>
+                    </li>
+                  ))}
+                </ul>
               )}
-
-              <div className="border-t border-border pt-3 space-y-2">
-                <Label htmlFor="assign-plan" className="text-[11px] uppercase tracking-wider text-muted-foreground">
-                  {t("subscription.chooseNewPlan")}
-                </Label>
-                <div className="flex gap-2">
-                  <Select value={assignPlanId} onValueChange={setAssignPlanId}>
-                    <SelectTrigger id="assign-plan" className="h-9 rounded-lg flex-1">
-                      <SelectValue placeholder={t("subscription.chooseNewPlan")} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="NONE">{t("common.optional")}</SelectItem>
-                      {plans.map((p) => (
-                        <SelectItem key={p.id} value={p.id}>
-                          {p.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <Button
-                    size="sm"
-                    className="h-9"
-                    disabled={assigning || assignPlanId === "NONE"}
-                    onClick={assignPlan}
-                  >
-                    {assigning ? t("common.saving") : t("common.create")}
-                  </Button>
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  {t("subscription.chooseNewPlan")}
-                </p>
-              </div>
             </div>
 
             {/* Stats row */}
@@ -824,7 +681,7 @@ function StudentProfileSheet({
                 <p className="font-heading text-lg font-bold text-foreground">
                   {data.stats.accessibleCourseCount}
                 </p>
-                <p className="text-[10px] uppercase tracking-wider text-muted-foreground">{t("common.courses")}</p>
+                <p className="text-[10px] uppercase tracking-wider text-muted-foreground">{t("nav.accessedCourses")}</p>
               </div>
               <div className="rounded-xl border border-border bg-card p-3 text-center shadow-sm">
                 <div className="mx-auto flex h-7 w-7 items-center justify-center rounded-md bg-warning/15 text-warning mb-1">
@@ -846,7 +703,7 @@ function StudentProfileSheet({
               </div>
             </div>
 
-            {/* Accessible courses */}
+            {/* Course Access */}
             <div className="rounded-xl border border-border bg-card p-4 space-y-2 shadow-sm">
               <h4 className="font-heading text-sm font-semibold text-foreground flex items-center justify-between">
                 <span>{t("common.courses")}</span>
@@ -859,11 +716,16 @@ function StudentProfileSheet({
                   {data.availableCourses.slice(0, 8).map((c) => (
                     <li key={c.id} className="flex items-center justify-between gap-2 text-sm py-1">
                       <span className="text-foreground truncate">{c.title}</span>
-                      {c.accessible ? (
-                        <Badge variant="outline" className="bg-success/15 text-success">{t("common.unlocked")}</Badge>
-                      ) : (
-                        <Badge variant="outline" className="text-muted-foreground">{t("common.locked")}</Badge>
-                      )}
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span className="text-xs text-muted-foreground tabular-nums">
+                          {c.accessType === "FREE" ? t("common.free") : formatPrice(c.price, c.currency)}
+                        </span>
+                        {c.accessible ? (
+                          <Badge variant="outline" className="bg-success/15 text-success">{t("common.unlocked")}</Badge>
+                        ) : (
+                          <Badge variant="outline" className="text-muted-foreground">{t("common.locked")}</Badge>
+                        )}
+                      </div>
                     </li>
                   ))}
                 </ul>

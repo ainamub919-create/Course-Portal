@@ -14,13 +14,14 @@ export const dynamic = "force-dynamic";
  * Renders a verifiable certificate HTML page by certificateNumber (or certificate ID).
  */
 export async function GET(
-  _req: Request,
+  req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const { id } = await params;
     const key = decodeURIComponent(id).trim();
     if (!key) return errorResponse("Certificate not found", 404);
+    const forPrint = new URL(req.url).searchParams.get("print") === "1";
 
     const cert =
       (await db.certificate.findUnique({
@@ -33,6 +34,7 @@ export async function GET(
               title: true,
               universityId: true,
               university: { select: { name: true } },
+              certificateTemplate: { select: { layout: true } },
             },
           },
         },
@@ -47,6 +49,7 @@ export async function GET(
               title: true,
               universityId: true,
               university: { select: { name: true } },
+              certificateTemplate: { select: { layout: true } },
             },
           },
         },
@@ -78,20 +81,24 @@ export async function GET(
 
     const resolvedOrgName = settings.appName;
 
-    const html = buildCertificateHtml({
-      certificateNumber: cert.certificateNumber,
-      studentName: cert.student.name,
-      courseTitle: cert.course.title,
-      templateTitle: cert.templateTitle,
-      bodyText: cert.templateText,
-      organizationName: resolvedOrgName,
-      appName: settings.appName,
-      appLogoUrl: appLogoDataUri,
-      universityName,
-      instructorName,
-      instructorSignatureUrl: sigDataUri,
-      issueDate: issueDateStr,
-    });
+    const html = buildCertificateHtml(
+      {
+        certificateNumber: cert.certificateNumber,
+        studentName: cert.student.name,
+        courseTitle: cert.course.title,
+        templateTitle: cert.templateTitle,
+        bodyText: cert.templateText,
+        organizationName: resolvedOrgName,
+        appName: settings.appName,
+        appLogoUrl: appLogoDataUri,
+        universityName,
+        instructorName,
+        instructorSignatureUrl: sigDataUri,
+        issueDate: issueDateStr,
+        layout: cert.course.certificateTemplate?.layout ?? "CLASSIC",
+      },
+      { forPrint }
+    );
 
     return new Response(html, {
       headers: {

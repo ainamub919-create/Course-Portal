@@ -8,7 +8,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 import {
   LayoutDashboard, Users, BookOpen, FileText, ClipboardList, Inbox,
-  CreditCard, Award, Settings, LogOut, FolderTree,
+  Award, Settings, LogOut, FolderTree,
 } from "lucide-react";
 import { apiPost } from "@/hooks/use-api";
 
@@ -33,7 +33,6 @@ const NAV_SECTIONS = [
   {
     label: "nav.platform" as const,
     items: [
-      { label: "common.subscriptionPlans" as const, icon: CreditCard, segments: ["admin", "plans"] },
       { label: "common.certificateManagement" as const, icon: Award, segments: ["admin", "certificates"] },
       { label: "nav.settings" as const, icon: Settings, segments: ["admin", "settings"] },
     ],

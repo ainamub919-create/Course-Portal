@@ -5,11 +5,11 @@
 
 .auth-switch {
   font-family: var(--font-inter), 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  background-color: #E2ECEB;
+  background-color: #E5ECEA;
   background-image:
-    radial-gradient(circle at 12% 18%, rgba(212, 156, 47, 0.34) 0%, rgba(212, 156, 47, 0.34) 16%, transparent 16.2%),
-    radial-gradient(circle at 88% 82%, rgba(56, 76, 75, 0.12) 0%, rgba(56, 76, 75, 0.12) 26%, transparent 26.2%),
-    linear-gradient(135deg, #EDF3F2 0%, #DAE6E4 100%);
+    radial-gradient(circle at 18% 22%, rgba(236, 224, 198, 0.72), transparent 52%),
+    radial-gradient(circle at 86% 78%, rgba(196, 214, 210, 0.7), transparent 55%),
+    linear-gradient(125deg, #ECE9DF 0%, #EDF3F2 48%, #DDE7E5 100%);
   min-height: 100vh;
   width: 100%;
   display: flex;
@@ -17,7 +17,155 @@
   align-items: center;
   padding: 20px;
   position: relative;
-  overflow-x: hidden;
+  overflow: hidden;
+}
+
+.auth-switch .auth-backdrop {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Soft 3D depth spheres drifting behind the glass waves */
+.auth-switch .auth-depth-orb {
+  position: absolute;
+  border-radius: 50%;
+  will-change: transform;
+}
+
+.auth-switch .auth-depth-orb--warm {
+  width: 340px;
+  height: 340px;
+  top: 8%;
+  left: 6%;
+  background: radial-gradient(circle at 32% 32%, rgba(255, 249, 232, 0.85), rgba(212, 156, 47, 0.24) 52%, rgba(212, 156, 47, 0.04) 76%, transparent 100%);
+  filter: blur(18px);
+  animation: auth-orb-drift-a 16s ease-in-out infinite;
+}
+
+.auth-switch .auth-depth-orb--sage {
+  width: 420px;
+  height: 420px;
+  bottom: -8%;
+  left: -4%;
+  background: radial-gradient(circle at 35% 35%, rgba(114, 140, 136, 0.36), rgba(56, 76, 75, 0.26) 55%, rgba(56, 76, 75, 0.05) 78%, transparent 100%);
+  filter: blur(20px);
+  animation: auth-orb-drift-b 20s ease-in-out infinite;
+}
+
+.auth-switch .auth-depth-orb--slate {
+  width: 380px;
+  height: 380px;
+  top: 10%;
+  right: -5%;
+  background: radial-gradient(circle at 35% 30%, rgba(132, 156, 152, 0.40), rgba(56, 76, 75, 0.24) 55%, transparent 78%);
+  filter: blur(16px);
+  animation: auth-orb-drift-c 18s ease-in-out infinite;
+}
+
+/* Tilted full-bleed wave bands */
+.auth-switch .auth-wave-band {
+  position: absolute;
+  left: -12%;
+  right: -12%;
+  top: -10%;
+  bottom: -10%;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.auth-switch .auth-wave-band--1 {
+  transform: rotate(-7deg);
+}
+
+.auth-switch .auth-wave-band--2 {
+  transform: rotate(-4deg);
+}
+
+.auth-switch .auth-wave-band--3 {
+  transform: rotate(6deg);
+}
+
+.auth-switch .auth-wave-band--4 {
+  transform: rotate(-9deg);
+}
+
+.auth-switch .auth-wave-svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 200%;
+  height: 100%;
+  display: block;
+  will-change: transform;
+}
+
+.auth-switch .auth-wave-glow-crest {
+  filter: drop-shadow(0 0 8px rgba(229, 179, 73, 0.55));
+}
+
+.auth-switch .auth-wave-track--slow {
+  animation: auth-wave-slide 22s linear infinite;
+}
+
+.auth-switch .auth-wave-track--med {
+  animation: auth-wave-slide 15s linear infinite;
+}
+
+.auth-switch .auth-wave-track--slow-rev {
+  animation: auth-wave-slide-rev 20s linear infinite;
+}
+
+.auth-switch .auth-wave-track--fast-rev {
+  animation: auth-wave-slide-rev 13s linear infinite;
+}
+
+@keyframes auth-wave-slide {
+  0% {
+    transform: translate3d(0, 0px, 0);
+  }
+  50% {
+    transform: translate3d(-25%, -14px, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0px, 0);
+  }
+}
+
+@keyframes auth-wave-slide-rev {
+  0% {
+    transform: translate3d(-50%, 0px, 0);
+  }
+  50% {
+    transform: translate3d(-25%, 14px, 0);
+  }
+  100% {
+    transform: translate3d(0, 0px, 0);
+  }
+}
+
+@keyframes auth-orb-drift-a {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(60px, 34px, 0) scale(1.08); }
+}
+
+@keyframes auth-orb-drift-b {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(48px, -42px, 0) scale(1.07); }
+}
+
+@keyframes auth-orb-drift-c {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(-56px, 38px, 0) scale(1.09); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-switch .auth-wave-svg,
+  .auth-switch .auth-depth-orb {
+    animation: none !important;
+  }
 }
 
 .auth-switch .topbar {
@@ -104,9 +252,10 @@
 
 .auth-switch .container {
   position: relative;
+  z-index: 2;
   width: 100%;
   max-width: 920px;
-  height: 650px;
+  height: 670px;
   background: #FFFFFF;
   border: 1px solid #DCE5E4;
   border-radius: 24px;
@@ -626,28 +775,28 @@
 
 .auth-switch .demo-creds-list {
   margin-top: 10px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+  display: grid;
+  grid-template-columns: 1fr;
   gap: 6px;
   width: 100%;
   max-width: 380px;
 }
 
 .auth-switch .demo-chip {
-  font-size: 0.72rem;
+  width: 100%;
+  font-size: 0.74rem;
+  font-weight: 500;
   color: #2B3B3A;
   background: #EFF4F3;
-  padding: 6px 14px;
-  border-radius: 999px;
+  padding: 8px 14px;
+  border-radius: 12px;
   cursor: pointer;
   border: 1px solid #DCE5E4;
   transition: 0.2s;
-  display: inline-flex;
+  display: flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  max-width: 100%;
   text-align: center;
 }
 .auth-switch .demo-chip:hover {
@@ -659,22 +808,39 @@
 @media (max-width: 870px) {
   .auth-switch {
     min-height: 100dvh;
-    padding: 76px 14px 28px;
+    padding: 72px 12px 28px;
     align-items: flex-start;
   }
   .auth-switch .topbar {
-    padding: 12px 16px;
+    padding: 10px 12px;
+    gap: 8px;
+  }
+  .auth-switch .topbar-brand {
+    max-width: 48vw;
+    gap: 7px;
+    padding: 5px 10px 5px 6px;
+    font-size: 0.92rem;
+    min-width: 0;
+  }
+  .auth-switch .topbar-brand .mark {
+    height: 28px;
+    width: 28px;
+    flex-shrink: 0;
   }
   .auth-switch .topbar-brand span:last-child {
-    max-width: 120px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  .auth-switch .topbar-actions {
+    gap: 6px;
+    flex-shrink: 0;
+  }
   .auth-switch .topbar-btn {
     min-height: 40px;
-    padding: 7px 12px;
-    font-size: 0.78rem;
+    padding: 6px 10px;
+    font-size: 0.75rem;
+    gap: 4px;
   }
   .auth-switch .container {
     display: flex;
@@ -755,7 +921,7 @@
     transition: none;
   }
   .auth-switch form {
-    padding: 28px 20px 26px;
+    padding: 26px 18px 24px;
     transition: none;
   }
   .auth-switch form.sign-up-form {
@@ -785,7 +951,15 @@
 }
 
 @media (max-width: 420px) {
+  .auth-switch .topbar-brand {
+    max-width: 42vw;
+    font-size: 0.85rem;
+  }
+  .auth-switch .topbar-btn {
+    font-size: 0.72rem;
+    padding: 6px 9px;
+  }
   .auth-switch form {
-    padding: 24px 16px 22px;
+    padding: 22px 14px 20px;
   }
 }

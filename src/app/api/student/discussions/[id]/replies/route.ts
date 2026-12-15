@@ -5,6 +5,7 @@ import {
   handleAuthError,
   errorResponse,
 } from "@/lib/auth";
+import { canStudentAccessCourse } from "@/lib/course-utils";
 import { notifyCourseStaff } from "@/lib/notifications";
 
 /**
@@ -31,38 +32,13 @@ export async function GET(
       select: {
         courseId: true,
         isLocked: true,
-        course: {
-          select: {
-            id: true,
-            accessType: true,
-            planAccess: { select: { planId: true } },
-          },
-        },
       },
     });
     if (!discussion) return errorResponse("Discussion not found", 404);
 
-    // Access check — same logic as the discussions list. Done inline so we
-    // don't take a circular dependency on canStudentAccessCourse for what
-    // is essentially "the student has the plan for this paid course".
-    if (discussion.course?.accessType !== "FREE") {
-      const sub = await db.subscription.findFirst({
-        where: {
-          studentId: user.id,
-          status: "ACTIVE",
-          expiryDate: { gt: new Date() },
-        },
-        orderBy: { createdAt: "desc" },
-        select: { planId: true },
-      });
-      const allowed = sub
-        ? discussion.course?.planAccess.some(
-            (pa) => pa.planId === sub.planId
-          )
-        : false;
-      if (!allowed) {
-        return errorResponse("Not allowed", 403, "NO_ACCESS");
-      }
+    const access = await canStudentAccessCourse(user.id, discussion.courseId);
+    if (!access.allowed) {
+      return errorResponse(access.reason || "Not allowed", 403, "NO_ACCESS");
     }
 
     const replies = await db.reply.findMany({
@@ -130,13 +106,6 @@ export async function POST(
         authorId: true,
         title: true,
         isLocked: true,
-        course: {
-          select: {
-            id: true,
-            accessType: true,
-            planAccess: { select: { planId: true } },
-          },
-        },
       },
     });
     if (!discussion) return errorResponse("Discussion not found", 404);
@@ -144,25 +113,9 @@ export async function POST(
       return errorResponse("This discussion is locked", 403, "LOCKED");
     }
 
-    // Access check (same logic as GET above).
-    if (discussion.course?.accessType !== "FREE") {
-      const sub = await db.subscription.findFirst({
-        where: {
-          studentId: user.id,
-          status: "ACTIVE",
-          expiryDate: { gt: new Date() },
-        },
-        orderBy: { createdAt: "desc" },
-        select: { planId: true },
-      });
-      const allowed = sub
-        ? discussion.course?.planAccess.some(
-            (pa) => pa.planId === sub.planId
-          )
-        : false;
-      if (!allowed) {
-        return errorResponse("Not allowed", 403, "NO_ACCESS");
-      }
+    const access = await canStudentAccessCourse(user.id, discussion.courseId);
+    if (!access.allowed) {
+      return errorResponse(access.reason || "Not allowed", 403, "NO_ACCESS");
     }
 
     const reply = await db.reply.create({

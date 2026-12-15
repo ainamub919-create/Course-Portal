@@ -121,7 +121,7 @@ export function StudentUniversities() {
       {/* Header */}
       <Card className="hero-gradient relative overflow-hidden border-primary/20 shadow-sm">
         <div
-          className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full opacity-55"
+          className="pointer-events-none absolute -end-16 -top-16 h-64 w-64 rounded-full opacity-55"
           style={{ background: "radial-gradient(circle, rgba(212,156,47,0.36), transparent 70%)" }}
         />
         <CardContent className="relative p-6 md:p-8 flex flex-col md:flex-row md:items-center justify-between gap-4">

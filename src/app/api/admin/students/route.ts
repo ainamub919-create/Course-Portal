@@ -2,15 +2,12 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireAdmin, handleAuthError, errorResponse } from "@/lib/auth";
 import { hashPassword } from "@/lib/auth/server";
-import { addDurationToDate } from "@/lib/course-utils";
 
 export async function GET(req: Request) {
   try {
     await requireAdmin();
     const url = new URL(req.url);
     const q = (url.searchParams.get("q") || "").trim().toLowerCase();
-    const status = url.searchParams.get("status"); // ACTIVE | EXPIRED
-    const planId = url.searchParams.get("planId");
 
     const students = await db.user.findMany({
       where: {
@@ -32,66 +29,38 @@ export async function GET(req: Request) {
         email: true,
         phone: true,
         createdAt: true,
-        subscriptions: {
-          orderBy: { createdAt: "desc" },
-          take: 1,
+        coursePurchases: {
           select: {
             id: true,
-            planId: true,
-            planName: true,
-            startDate: true,
-            expiryDate: true,
-            status: true,
+            courseId: true,
+            pricePaid: true,
+            currency: true,
+            purchasedAt: true,
+          },
+        },
+        _count: {
+          select: {
+            certificates: true,
           },
         },
       },
     });
 
-    // Refresh expired statuses + apply filters
-    const now = new Date();
-    const enriched = await Promise.all(
-      students.map(async (s) => {
-        const sub = s.subscriptions[0] || null;
-        let subOut: any = null;
-        if (sub) {
-          const isExpired = sub.status === "EXPIRED" || sub.expiryDate <= now;
-          const correctStatus: "ACTIVE" | "EXPIRED" = isExpired ? "EXPIRED" : "ACTIVE";
-          if (sub.status !== correctStatus) {
-            await db.subscription.update({
-              where: { id: sub.id },
-              data: { status: correctStatus },
-            });
-          }
-          subOut = {
-            planName: sub.planName,
-            startDate: sub.startDate,
-            expiryDate: sub.expiryDate,
-            status: correctStatus,
-            planId: sub.planId,
-          };
-        }
-        return {
-          id: s.id,
-          name: s.name,
-          email: s.email,
-          phone: s.phone,
-          createdAt: s.createdAt,
-          subscription: subOut,
-        };
-      })
-    );
-
-    let filtered = enriched;
-    if (status) {
-      filtered = filtered.filter(
-        (s) => (s.subscription?.status || "EXPIRED") === status
-      );
-    }
-    if (planId) {
-      filtered = filtered.filter((s) => s.subscription?.planId === planId);
-    }
-
-    return NextResponse.json({ students: filtered });
+    return NextResponse.json({
+      students: students.map((s) => ({
+        id: s.id,
+        name: s.name,
+        email: s.email,
+        phone: s.phone,
+        createdAt: s.createdAt,
+        purchasedCoursesCount: s.coursePurchases.length,
+        totalSpent:
+          Math.round(
+            s.coursePurchases.reduce((sum, p) => sum + (p.pricePaid || 0), 0) * 100
+          ) / 100,
+        certificatesCount: s._count?.certificates ?? 0,
+      })),
+    });
   } catch (e) {
     const authErr = await handleAuthError(e);
     if (authErr) return authErr;
@@ -104,11 +73,10 @@ export async function POST(req: Request) {
   try {
     await requireAdmin();
     const body = await req.json();
-    const { name, email, password, planId } = body as {
+    const { name, email, password } = body as {
       name?: string;
       email?: string;
       password?: string;
-      planId?: string;
     };
     if (!name || !email || !password) {
       return errorResponse("name, email and password are required", 400);
@@ -121,12 +89,6 @@ export async function POST(req: Request) {
     const existing = await db.user.findUnique({ where: { email: normalizedEmail } });
     if (existing) return errorResponse("Email already registered", 409);
 
-    let plan: any = null;
-    if (planId) {
-      plan = await db.subscriptionPlan.findUnique({ where: { id: planId } });
-      if (!plan) return errorResponse("Plan not found", 404);
-    }
-
     const student = await db.user.create({
       data: {
         name: name.trim(),
@@ -136,30 +98,6 @@ export async function POST(req: Request) {
       },
     });
 
-    let subscription: any = null;
-    if (plan) {
-      const startDate = new Date();
-      const expiryDate = addDurationToDate(
-        startDate,
-        plan.duration,
-        plan.durationUnit as "DAYS" | "WEEKS" | "MONTHS" | "YEARS"
-      );
-      subscription = await db.subscription.create({
-        data: {
-          studentId: student.id,
-          planId: plan.id,
-          planName: plan.name,
-          planPrice: plan.price,
-          planCurrency: plan.currency,
-          planDuration: plan.duration,
-          planDurationUnit: plan.durationUnit,
-          startDate,
-          expiryDate,
-          status: "ACTIVE",
-        },
-      });
-    }
-
     return NextResponse.json({
       student: {
         id: student.id,
@@ -167,15 +105,9 @@ export async function POST(req: Request) {
         email: student.email,
         phone: student.phone,
         createdAt: student.createdAt,
-        subscription: subscription
-          ? {
-              planName: subscription.planName,
-              startDate: subscription.startDate,
-              expiryDate: subscription.expiryDate,
-              status: subscription.status,
-              planId: subscription.planId,
-            }
-          : null,
+        purchasedCoursesCount: 0,
+        totalSpent: 0,
+        certificatesCount: 0,
       },
     });
   } catch (e) {

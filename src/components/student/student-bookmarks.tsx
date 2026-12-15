@@ -153,7 +153,7 @@ export function StudentBookmarks() {
           description={t("bookmarks.noBookmarksDesc")}
           action={
             <Button onClick={() => navigate(["student", "courses"])} className="gap-2">
-              {t("bookmarks.browseCourses")} <ChevronRight className="h-4 w-4" />
+              {t("bookmarks.browseCourses")} <ChevronRight className="h-4 w-4 rtl-mirror" />
             </Button>
           }
         />
@@ -165,7 +165,15 @@ export function StudentBookmarks() {
               group={group}
               defaultOpen={idx === 0}
               onDelete={(b) => setDeleting(b)}
-              onSeekVideo={(courseId) => navigate(["student", "learn", courseId])}
+              onSeekVideo={(b) =>
+                navigate(["student", "learn", b.courseId], {
+                  video: b.videoId || undefined,
+                  t:
+                    b.videoTimestamp !== null
+                      ? String(Math.floor(b.videoTimestamp))
+                      : undefined,
+                })
+              }
             />
           ))}
         </div>
@@ -206,7 +214,7 @@ function BookmarkGroup({
   group: { courseId: string; title: string; items: BookmarkItem[] };
   defaultOpen: boolean;
   onDelete: (b: BookmarkItem) => void;
-  onSeekVideo: (courseId: string) => void;
+  onSeekVideo: (b: BookmarkItem) => void;
 }) {
   const { t } = useI18n();
   return (
@@ -245,7 +253,7 @@ function BookmarkGroup({
                   key={b.id}
                   bookmark={b}
                   onDelete={() => onDelete(b)}
-                  onSeekVideo={() => onSeekVideo(b.courseId)}
+                  onSeekVideo={() => onSeekVideo(b)}
                 />
               ))}
             </ul>
@@ -315,7 +323,7 @@ function BookmarkRow({
       <Button
         variant="ghost"
         size="icon"
-        className="h-7 w-7 shrink-0 text-muted-foreground hover:text-destructive opacity-60 group-hover:opacity-100 transition-opacity"
+        className="h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive opacity-100 sm:opacity-60 sm:group-hover:opacity-100 transition-opacity"
         onClick={onDelete}
         aria-label={t("bookmarks.removeAria")}
       >

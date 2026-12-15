@@ -144,7 +144,7 @@ export function UniversityStudents() {
     return s ? `?${s}` : "";
   }, [search, courseFilter]);
 
-  const { data, loading, error } = useApiFetch<{ students: StudentRow[] }>(
+  const { data, loading, error, refetch } = useApiFetch<{ students: StudentRow[] }>(
     qs ? `/api/university/students${qs}` : "/api/university/students"
   );
 
@@ -176,13 +176,13 @@ export function UniversityStudents() {
             </p>
           </div>
           <div className="flex items-center gap-4">
-            <div className="text-right">
+            <div className="text-start sm:text-end">
               <p className="font-heading text-2xl font-bold">{students.length}</p>
               <p className="text-[11px] uppercase tracking-wider text-primary-foreground/70">Total</p>
             </div>
             <div className="h-10 w-px bg-primary-foreground/20" />
-            <div className="text-right">
-              <p className="font-heading text-2xl font-bold flex items-center gap-1.5 justify-end">
+            <div className="text-start sm:text-end">
+              <p className="font-heading text-2xl font-bold flex items-center gap-1.5 justify-start sm:justify-end">
                 <span className="inline-block h-2 w-2 rounded-full bg-success" />
                 {activeCount}
               </p>
@@ -242,6 +242,11 @@ export function UniversityStudents() {
             icon={<Users className="h-5 w-5" />}
             title={t("common.error")}
             description={error}
+            action={
+              <Button variant="outline" onClick={() => refetch()}>
+                {t("common.retry")}
+              </Button>
+            }
           />
         ) : students.length === 0 ? (
           <EmptyState
@@ -423,7 +428,7 @@ function StudentProfileDialog({
   onOpenChange: (v: boolean) => void;
 }) {
   const { t } = useI18n();
-  const { data, loading, error } = useApiFetch<StudentProfile>(
+  const { data, loading, error, refetch } = useApiFetch<StudentProfile>(
     studentId ? `/api/university/students/${studentId}` : null,
     { skip: !studentId }
   );
@@ -454,6 +459,11 @@ function StudentProfileDialog({
             icon={<Inbox className="h-5 w-5" />}
             title="Couldn't load profile"
             description={error}
+            action={
+              <Button variant="outline" onClick={() => refetch()}>
+                {t("common.retry")}
+              </Button>
+            }
           />
         ) : p ? (
           <div className="flex flex-col overflow-hidden">
@@ -605,7 +615,7 @@ function AssessmentList({
   }
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
         <StatTile icon={<ClipboardList className="h-4 w-4" />} label="Attempts" value={assessments.length} />
         <StatTile icon={<TrendingUp className="h-4 w-4" />} label="Avg Score" value={`${avgScore}%`} tone="accent" />
         <StatTile icon={<CheckCircle2 className="h-4 w-4" />} label="Passed" value={passedCount} tone="success" />

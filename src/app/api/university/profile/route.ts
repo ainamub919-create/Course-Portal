@@ -30,7 +30,7 @@ export async function GET() {
         updatedAt: true,
       },
     });
-    if (!university) return errorResponse("University not found", 404);
+    if (!university) return errorResponse("Institute not found", 404);
 
     return NextResponse.json({
       university: {
@@ -65,7 +65,7 @@ export async function PUT(req: Request) {
     };
 
     if (name !== undefined && !name.trim()) {
-      return errorResponse("University name cannot be empty", 400);
+      return errorResponse("Institute name cannot be empty", 400);
     }
 
     // Update the University record if name/description provided

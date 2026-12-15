@@ -36,7 +36,7 @@ export async function GET(
       },
     });
     if (enrollmentCount === 0) {
-      return errorResponse("Student not found in your university", 404, "NOT_FOUND");
+      return errorResponse("Student not found in your institute", 404, "NOT_FOUND");
     }
 
     const student = await db.user.findUnique({

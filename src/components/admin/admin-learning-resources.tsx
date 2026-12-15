@@ -32,6 +32,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { EmptyState } from "@/components/shared/empty-state";
+import { SafeImage } from "@/components/shared/safe-image";
 import { UniversityLogo } from "@/components/shared/university-badge";
 import { useApiFetch, apiPost, apiUpload } from "@/hooks/use-api";
 import { useAppStore } from "@/stores/app-store";
@@ -459,7 +460,7 @@ export function AdminLearningResources() {
               </Button>
             </div>
           ) : (
-            <div className="divide-y divide-border">
+            <div className="divide-y divide-border max-h-[320px] lg:max-h-[600px] overflow-y-auto scrollbar-thin">
               <button
                 onClick={() => selectLevel1(null)}
                 className={cn(
@@ -577,7 +578,7 @@ export function AdminLearningResources() {
               </Button>
             </div>
           ) : (
-            <div className="divide-y divide-border">
+            <div className="divide-y divide-border max-h-[320px] lg:max-h-[600px] overflow-y-auto scrollbar-thin">
               <button
                 onClick={() => selectLevel2(null)}
                 className={cn(
@@ -655,7 +656,7 @@ export function AdminLearningResources() {
         {/* Column 3: Universities & Education Institutes */}
         <section className="rounded-xl border border-border bg-card overflow-hidden lg:col-span-5">
           <div className="border-b border-border px-4 py-3 space-y-3">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="min-w-0">
                 <h2 className="font-heading text-sm font-semibold text-foreground truncate">
                   {t("admin.institutes")}
@@ -666,7 +667,7 @@ export function AdminLearningResources() {
                   {visibleInstitutes.length}
                 </p>
               </div>
-              <div className="flex items-center gap-1.5 shrink-0">
+              <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                 {(activeLevel1 || activeLevel2 || search.trim()) && (
                   <Button
                     variant="ghost"
@@ -720,7 +721,7 @@ export function AdminLearningResources() {
               )}
             </div>
           ) : (
-            <div className="divide-y divide-border">
+            <div className="divide-y divide-border max-h-[420px] lg:max-h-[600px] overflow-y-auto scrollbar-thin">
               {visibleInstitutes.map((inst) => (
                 <InstituteListRow
                   key={inst.id}
@@ -850,12 +851,12 @@ function SummaryMetric({
   value: number;
 }) {
   return (
-    <div className="rounded-xl border border-border bg-card px-4 py-3.5 flex items-center gap-3">
-      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-soft-sage">
+    <div className="h-full rounded-xl border border-border bg-card px-3.5 py-3.5 flex items-start gap-3">
+      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-soft-sage mt-0.5">
         {icon}
       </div>
-      <div className="min-w-0">
-        <p className="text-xs text-muted-foreground truncate">{label}</p>
+      <div className="min-w-0 flex-1">
+        <p className="text-xs text-muted-foreground line-clamp-2 leading-snug">{label}</p>
         <p className="font-heading text-xl font-bold text-foreground tabular-nums leading-tight mt-0.5">
           {value.toLocaleString()}
         </p>
@@ -1483,19 +1484,20 @@ function InstituteFormDialog({
             </Label>
             <div className="flex items-center gap-3">
               <div className="h-14 w-14 overflow-hidden rounded-lg bg-muted flex items-center justify-center shrink-0 ring-1 ring-border">
-                {values.logoPreview ? (
-                  <img
-                    src={values.logoPreview}
-                    alt=""
-                    className="h-full w-full object-contain p-1"
-                  />
-                ) : previewInitials ? (
-                  <span className="font-heading text-base font-bold text-primary">
-                    {previewInitials}
-                  </span>
-                ) : (
-                  <Building2 className="h-5 w-5 text-muted-foreground" />
-                )}
+                <SafeImage
+                  src={values.logoPreview}
+                  alt=""
+                  className="h-full w-full object-contain p-1"
+                  fallback={
+                    previewInitials ? (
+                      <span className="font-heading text-base font-bold text-primary">
+                        {previewInitials}
+                      </span>
+                    ) : (
+                      <Building2 className="h-5 w-5 text-muted-foreground" />
+                    )
+                  }
+                />
               </div>
               <div className="flex-1 space-y-1">
                 <label className="inline-flex items-center gap-1.5 cursor-pointer text-xs text-primary hover:underline">

@@ -165,7 +165,17 @@ export function UniversityMaterials() {
             ))}
           </div>
         ) : error ? (
-          <EmptyState className="m-4" icon={<FileText className="h-5 w-5" />} title={t("common.error")} description={error} />
+          <EmptyState
+            className="m-4"
+            icon={<FileText className="h-5 w-5" />}
+            title={t("common.error")}
+            description={error}
+            action={
+              <Button variant="outline" onClick={() => refetch()}>
+                {t("common.retry")}
+              </Button>
+            }
+          />
         ) : materials.length === 0 ? (
           <EmptyState
             className="m-4"

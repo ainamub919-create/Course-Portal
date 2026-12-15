@@ -29,7 +29,7 @@ export async function GET(req: Request) {
           take: 1,
           select: { thumbnail: true, videoUrl: true, source: true },
         },
-        planAccess: { include: { plan: { select: { name: true } } } },
+        _count: { select: { purchases: true } },
       },
     });
 
@@ -40,17 +40,18 @@ export async function GET(req: Request) {
           id: c.id,
           title: c.title,
           description: c.description,
-          // Fall back to first video's thumbnail when course has no custom thumbnail
           thumbnail: c.thumbnail || firstVideo?.thumbnail || null,
           firstVideoUrl: firstVideo?.videoUrl || null,
           firstVideoSource: firstVideo?.source || null,
           category: c.category,
           accessType: c.accessType,
+          price: c.accessType === "FREE" ? 0 : c.price ?? 0,
+          currency: c.currency || "OMR",
           isPublished: c.isPublished,
           createdAt: c.createdAt,
           topicsCount: c.topics.length,
           videosCount: c.videos.length,
-          planNames: c.planAccess.map((p) => p.plan.name),
+          purchasesCount: c._count?.purchases ?? 0,
         };
       }),
     });
@@ -72,40 +73,36 @@ export async function POST(req: Request) {
       thumbnail,
       category,
       accessType,
+      price,
+      currency,
       isPublished,
-      planIds = [],
     } = body as {
       title?: string;
       description?: string;
       thumbnail?: string;
       category?: string;
       accessType?: "FREE" | "PAID";
+      price?: number | string;
+      currency?: string;
       isPublished?: boolean;
-      planIds?: string[];
     };
 
     if (!title || !title.trim()) {
       return errorResponse("Title is required", 400);
     }
     const aType = accessType === "PAID" ? "PAID" : "FREE";
-
-    if (aType === "PAID" && planIds.length === 0) {
-      return errorResponse(
-        "Paid courses must specify at least one subscription plan",
-        400
-      );
-    }
-
-    // Validate planIds exist
-    if (planIds.length > 0) {
-      const foundPlans = await db.subscriptionPlan.findMany({
-        where: { id: { in: planIds } },
-        select: { id: true },
-      });
-      if (foundPlans.length !== planIds.length) {
-        return errorResponse("One or more plans not found", 400);
+    let finalPrice = 0;
+    if (aType === "PAID") {
+      const numericPrice = Number(price);
+      if (!Number.isFinite(numericPrice) || numericPrice <= 0) {
+        return errorResponse("Paid courses must have a price greater than 0", 400);
       }
+      finalPrice = Math.round(numericPrice * 100) / 100;
     }
+    const finalCurrency =
+      typeof currency === "string" && currency.trim()
+        ? currency.trim().toUpperCase().slice(0, 8)
+        : "OMR";
 
     const course = await db.course.create({
       data: {
@@ -114,17 +111,20 @@ export async function POST(req: Request) {
         thumbnail: thumbnail?.trim() || null,
         category: category?.trim() || null,
         accessType: aType,
+        price: finalPrice,
+        currency: finalCurrency,
         isPublished: !!isPublished,
       },
     });
 
-    if (aType === "PAID" && planIds.length > 0) {
-      await db.coursePlanAccess.createMany({
-        data: planIds.map((pid) => ({ courseId: course.id, planId: pid })),
-      });
-    }
-
-    return NextResponse.json({ course: { id: course.id } });
+    return NextResponse.json({
+      course: {
+        id: course.id,
+        accessType: course.accessType,
+        price: course.price,
+        currency: course.currency,
+      },
+    });
   } catch (e) {
     const authErr = await handleAuthError(e);
     if (authErr) return authErr;

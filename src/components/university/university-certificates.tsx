@@ -45,7 +45,7 @@ export function UniversityCertificates() {
   const { data: coursesData } = useApiFetch<{ courses: CourseListItem[] }>(
     "/api/university/courses"
   );
-  const { data, loading, error } = useApiFetch<{ certificates: IssuedCertificate[] }>(
+  const { data, loading, error, refetch } = useApiFetch<{ certificates: IssuedCertificate[] }>(
     "/api/university/certificates"
   );
 
@@ -109,7 +109,7 @@ export function UniversityCertificates() {
           <div>
             <p className="text-sm font-medium text-foreground">
               {filtered.length} certificate{filtered.length === 1 ? "" : "s"} issued
-              {courseFilter !== "ALL" ? " for this course" : " across your university"}
+              {courseFilter !== "ALL" ? " for this course" : " across your institute"}
             </p>
             <p className="text-xs text-muted-foreground mt-0.5">
               Certificates are auto-issued when students complete all video lessons in a course.
@@ -126,7 +126,17 @@ export function UniversityCertificates() {
             ))}
           </div>
         ) : error ? (
-          <EmptyState className="m-4" icon={<Award className="h-5 w-5" />} title={t("common.error")} description={error} />
+          <EmptyState
+            className="m-4"
+            icon={<Award className="h-5 w-5" />}
+            title={t("common.error")}
+            description={error}
+            action={
+              <Button variant="outline" onClick={() => refetch()}>
+                {t("common.retry")}
+              </Button>
+            }
+          />
         ) : filtered.length === 0 ? (
           <EmptyState
             className="m-4"
@@ -182,7 +192,7 @@ export function UniversityCertificates() {
                   </TableCell>
                   <TableCell className="text-right">
                     <a
-                      href={`/api/public/certificates/${c.certificateNumber}`}
+                      href={`/api/public/certificates/${encodeURIComponent(c.certificateNumber)}?print=1`}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-accent"

@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/shared/empty-state";
+import { SafeImage } from "@/components/shared/safe-image";
 import {
   Collapsible, CollapsibleTrigger, CollapsibleContent,
 } from "@/components/ui/collapsible";
@@ -18,7 +19,7 @@ import { useApiFetch, apiUpload } from "@/hooks/use-api";
 import { toast } from "@/hooks/use-toast";
 import {
   ClipboardList, Lock, Download, Upload, ChevronDown, CheckCircle2,
-  Clock, AlertTriangle, Award, FileText, BookOpen, Eye, ExternalLink, XCircle,
+  Clock, Award, FileText, BookOpen, Eye, ExternalLink, XCircle,
 } from "lucide-react";
 import { formatDateTime, formatDate } from "@/types";
 import { useI18n } from "@/lib/i18n/store";
@@ -66,10 +67,6 @@ interface AssignmentItem {
 
 interface AssignmentsData {
   assignments: AssignmentItem[];
-  subscription: {
-    status: "ACTIVE" | "EXPIRED";
-    planName: string;
-  } | null;
 }
 
 export function StudentAssignments() {
@@ -95,13 +92,12 @@ export function StudentAssignments() {
         icon={<ClipboardList className="h-5 w-5" />}
         title={t("assignments.couldntLoad")}
         description={error}
-        action={<Button onClick={() => window.location.reload()}>{t("common.reload")}</Button>}
+        action={<Button variant="outline" onClick={() => refetch()}>{t("common.retry")}</Button>}
       />
     );
   }
 
   const assignments = data?.assignments || [];
-  const isExpired = data?.subscription?.status === "EXPIRED";
 
   if (assignments.length === 0) {
     return (
@@ -118,27 +114,6 @@ export function StudentAssignments() {
 
   return (
     <div className="space-y-4">
-      {isExpired && (
-        <Card className="border-destructive/30 bg-destructive/5 shadow-sm">
-          <CardContent className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
-            <div className="flex items-start gap-3">
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-destructive/10 text-destructive shrink-0">
-                <AlertTriangle className="h-5 w-5" />
-              </div>
-              <div>
-                <p className="font-semibold text-foreground">{t("assignments.subscriptionExpiredShort")}</p>
-                <p className="text-sm text-muted-foreground mt-0.5">
-                  {t("assignments.allLocked")}
-                </p>
-              </div>
-            </div>
-            <Button onClick={() => navigate(["student", "subscription"])} className="shrink-0 shadow-sm">
-              {t("assignments.renewSubscriptionShort")}
-            </Button>
-          </CardContent>
-        </Card>
-      )}
-
       {assignments.map((a) => (
         <AssignmentCard key={a.id} assignment={a} onSubmitted={refetch} />
       ))}
@@ -263,7 +238,7 @@ function AssignmentCard({
                 </CardDescription>
               )}
             </div>
-            <div className="flex flex-col items-end gap-2 shrink-0">
+            <div className="flex flex-col items-start sm:items-end gap-2 shrink-0">
               {statusBadge}
               {assignment.dueDate && (
                 <span className="text-xs text-muted-foreground flex items-center gap-1.5">
@@ -407,7 +382,7 @@ function AssignmentCard({
                     type="file"
                     accept=".pdf,.doc,.docx,.ppt,.pptx,.txt"
                     onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
-                    className="block w-full text-sm text-foreground file:mr-3 file:py-1.5 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-primary file:text-primary-foreground hover:file:bg-primary/90 cursor-pointer"
+                    className="block w-full text-sm text-foreground file:me-3 file:py-1.5 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-primary file:text-primary-foreground hover:file:bg-primary/90 cursor-pointer"
                   />
                   {selectedFile && (
                     <p className="text-xs text-muted-foreground">
@@ -436,9 +411,9 @@ function AssignmentCard({
 
       <Dialog open={viewOpen} onOpenChange={setViewOpen}>
         <DialogContent className="w-[95vw] max-w-3xl max-h-[90vh] flex flex-col">
-          <DialogHeader>
+          <DialogHeader className="pe-8">
             <DialogTitle className="flex items-center gap-2">
-              <ClipboardList className="h-4 w-4 text-accent" />
+              <ClipboardList className="h-4 w-4 text-accent shrink-0" />
               {assignment.title}
             </DialogTitle>
             <DialogDescription>
@@ -446,7 +421,7 @@ function AssignmentCard({
               {assignment.dueDate ? ` · Due ${formatDate(assignment.dueDate)}` : ""}
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4 overflow-y-auto pr-1">
+          <div className="space-y-4 overflow-y-auto pe-1">
             {assignment.description && (
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
@@ -465,11 +440,11 @@ function AssignmentCard({
             )}
             {assignment.fileUrl ? (
               <div className="space-y-2">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                     Assignment Brief
                   </p>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     {isBrowserPreviewableDoc(assignment.fileUrl) && (
                       <a
                         href={normalizeUploadUrl(assignment.fileUrl)}
@@ -486,10 +461,15 @@ function AssignmentCard({
                   </div>
                 </div>
                 {isImageDoc(assignment.fileUrl) ? (
-                  <img
+                  <SafeImage
                     src={normalizeUploadUrl(assignment.fileUrl)}
                     alt={assignment.title}
                     className="w-full max-h-[380px] object-contain rounded-lg border border-border bg-muted/20"
+                    fallback={
+                      <div className="rounded-lg border border-border bg-muted/20 p-6 text-center text-xs text-muted-foreground">
+                        Preview unavailable — use Download above to view this file.
+                      </div>
+                    }
                   />
                 ) : isBrowserPreviewableDoc(assignment.fileUrl) ? (
                   <iframe

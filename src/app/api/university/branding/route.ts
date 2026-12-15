@@ -52,7 +52,7 @@ export async function GET() {
         socialLinks: true,
       },
     });
-    if (!uni) return errorResponse("University not found", 404);
+    if (!uni) return errorResponse("Institute not found", 404);
 
     return NextResponse.json({
       branding: {
@@ -100,7 +100,7 @@ export async function PUT(req: Request) {
     const coverFile = form.get("coverFile");
 
     if (name !== undefined && !name.trim()) {
-      return errorResponse("University name cannot be empty", 400);
+      return errorResponse("Institute name cannot be empty", 400);
     }
 
     let logoUrl: string | undefined;
@@ -155,7 +155,7 @@ export async function PUT(req: Request) {
       where: { id: user.universityId! },
       select: { socialLinks: true },
     });
-    if (!existing) return errorResponse("University not found", 404);
+    if (!existing) return errorResponse("Institute not found", 404);
 
     // If socialLinksRaw provided partial fields, merge with existing
     let finalSocialLinks: string | undefined = socialLinksJson;

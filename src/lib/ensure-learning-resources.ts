@@ -95,7 +95,7 @@ export async function ensureLearningResourcesSchema(
           data: {
             name: "Private Sectors",
             description:
-              "Privately funded universities, colleges, and specialized education institutes.",
+              "Privately funded colleges, academies, and specialized education institutes.",
             displayOrder: 0,
           },
         });
@@ -103,7 +103,7 @@ export async function ensureLearningResourcesSchema(
           data: {
             name: "Government Sectors",
             description:
-              "Public and state-funded universities and educational institutions.",
+              "Public and state-funded institutes and educational institutions.",
             displayOrder: 1,
           },
         });
@@ -112,9 +112,9 @@ export async function ensureLearningResourcesSchema(
           data: [
             {
               level1Id: priv.id,
-              name: "Universities",
+              name: "Institutes",
               description:
-                "Accredited private universities offering degree and certification programs.",
+                "Accredited private institutes offering degree and certification programs.",
               displayOrder: 0,
             },
             {
@@ -126,18 +126,18 @@ export async function ensureLearningResourcesSchema(
             },
             {
               level1Id: govt.id,
-              name: "Public Universities",
+              name: "Public Institutes",
               description:
-                "State-run higher education universities and academies.",
+                "State-run higher education institutes and academies.",
               displayOrder: 0,
             },
           ],
         });
       }
 
-      // 2. Ensure at least one Level 2 category exists so every university can be assigned
+      // 2. Ensure at least one Level 2 category exists so every institute can be assigned
       let defaultLevel2 = await client.resourceLevel2.findFirst({
-        where: { name: "Universities" },
+        where: { name: { in: ["Institutes", "Universities"] } },
         orderBy: [{ displayOrder: "asc" }, { createdAt: "asc" }],
       });
       if (!defaultLevel2) {
@@ -154,7 +154,7 @@ export async function ensureLearningResourcesSchema(
             data: {
               name: "Private Sectors",
               description:
-                "Privately funded universities, colleges, and specialized education institutes.",
+                "Privately funded colleges, academies, and specialized education institutes.",
               displayOrder: 0,
             },
           });
@@ -162,9 +162,9 @@ export async function ensureLearningResourcesSchema(
         defaultLevel2 = await client.resourceLevel2.create({
           data: {
             level1Id: firstL1.id,
-            name: "Universities",
+            name: "Institutes",
             description:
-              "Accredited universities offering degree and certification programs.",
+              "Accredited institutes offering degree and certification programs.",
             displayOrder: 0,
           },
         });

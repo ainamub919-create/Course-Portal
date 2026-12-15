@@ -44,10 +44,9 @@ interface NotesResponse {
  * timestamp (via `getCurrentTime`) when adding a note and seeks back to a
  * note's timestamp (via `seekTo`) when the user clicks its chip.
  *
- * The panel is intentionally kept compact (collapsed by default after the
- * first note is added) so it doesn't crowd the player. It is also disabled
- * for YouTube videos, where the parent cannot report a precise current
- * timestamp — the UI shows a hint in that case.
+ * The panel is intentionally kept compact so it doesn't crowd the player
+ * and works with both uploaded/URL HTML5 videos and YouTube lessons via
+ * the unified `VideoPlayer` controls ref.
  */
 export function VideoNotesPanel({
   courseId,
@@ -56,7 +55,7 @@ export function VideoNotesPanel({
   videoTitle,
   getCurrentTime,
   seekTo,
-  canCaptureTimestamp,
+  canCaptureTimestamp = true,
 }: {
   courseId: string;
   topicId: string | null;
@@ -66,7 +65,7 @@ export function VideoNotesPanel({
   getCurrentTime?: () => number;
   /** Seeks the active video element to the given position in seconds. */
   seekTo?: (seconds: number) => void;
-  /** False for YouTube videos (no way to read currentTime). */
+  /** Whether timestamp capture is currently available. */
   canCaptureTimestamp?: boolean;
 }) {
   const { t } = useI18n();
@@ -210,7 +209,7 @@ export function VideoNotesPanel({
                     title={
                       canCaptureTimestamp
                         ? "Stamp the current playback position"
-                        : "Timestamp capture isn't available for YouTube videos"
+                        : "Timestamp capture is temporarily unavailable"
                     }
                   >
                     <Clock className="h-3.5 w-3.5" />
@@ -253,9 +252,7 @@ export function VideoNotesPanel({
               {!canCaptureTimestamp && (
                 <p className="text-[11px] text-muted-foreground flex items-start gap-1.5">
                   <Clock className="h-3 w-3 mt-0.5 shrink-0" />
-                  YouTube videos can&apos;t report their playback position to us,
-                  so timestamps can&apos;t be captured automatically. You can
-                  still write notes without one.
+                  Timestamp capture is currently unavailable. You can still write notes without a timestamp.
                 </p>
               )}
             </div>

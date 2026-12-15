@@ -43,7 +43,7 @@ export async function GET(req: Request) {
           take: 1,
           select: { thumbnail: true, videoUrl: true, source: true },
         },
-        planAccess: { include: { plan: { select: { name: true } } } },
+        _count: { select: { purchases: true } },
       },
     });
 
@@ -60,6 +60,8 @@ export async function GET(req: Request) {
           category: c.category,
           level: c.level,
           accessType: c.accessType,
+          price: c.accessType === "FREE" ? 0 : c.price ?? 0,
+          currency: c.currency || "OMR",
           isPublished: c.isPublished,
           startDate: c.startDate,
           endDate: c.endDate,
@@ -68,7 +70,7 @@ export async function GET(req: Request) {
           createdAt: c.createdAt,
           topicsCount: c.topics.length,
           videosCount: c.videos.length,
-          planNames: c.planAccess.map((p) => p.plan.name),
+          purchasesCount: c._count?.purchases ?? 0,
         };
       }),
     });
@@ -82,7 +84,7 @@ export async function GET(req: Request) {
 
 /**
  * POST /api/university/courses
- * Create a course auto-scoped to the logged-in university.
+ * Create a course auto-scoped to the logged-in university with per-course pricing.
  */
 export async function POST(req: Request) {
   try {
@@ -96,8 +98,9 @@ export async function POST(req: Request) {
       category,
       level,
       accessType,
+      price,
+      currency,
       isPublished,
-      planIds = [],
       startDate,
       endDate,
       availabilityMode,
@@ -110,8 +113,9 @@ export async function POST(req: Request) {
       category?: string;
       level?: "BEGINNER" | "INTERMEDIATE" | "ADVANCED";
       accessType?: "FREE" | "PAID";
+      price?: number | string;
+      currency?: string;
       isPublished?: boolean;
-      planIds?: string[];
       startDate?: string | null;
       endDate?: string | null;
       availabilityMode?: "ALWAYS" | "SCHEDULED" | "LIMITED";
@@ -127,6 +131,20 @@ export async function POST(req: Request) {
     }
     const assignedInstructorId = instructorId.trim();
     const aType = accessType === "PAID" ? "PAID" : "FREE";
+
+    let finalPrice = 0;
+    if (aType === "PAID") {
+      const numericPrice = Number(price);
+      if (!Number.isFinite(numericPrice) || numericPrice <= 0) {
+        return errorResponse("Paid courses must have a price greater than 0", 400);
+      }
+      finalPrice = Math.round(numericPrice * 100) / 100;
+    }
+    const finalCurrency =
+      typeof currency === "string" && currency.trim()
+        ? currency.trim().toUpperCase().slice(0, 8)
+        : "OMR";
+
     const validLevel =
       level === "INTERMEDIATE" || level === "ADVANCED" ? level : "BEGINNER";
     const validMode =
@@ -156,24 +174,6 @@ export async function POST(req: Request) {
       return errorResponse("End date must be after start date", 400);
     }
 
-    if (aType === "PAID" && planIds.length === 0) {
-      return errorResponse(
-        "Paid courses must specify at least one subscription plan",
-        400
-      );
-    }
-
-    // Validate planIds exist
-    if (planIds.length > 0) {
-      const foundPlans = await db.subscriptionPlan.findMany({
-        where: { id: { in: planIds } },
-        select: { id: true },
-      });
-      if (foundPlans.length !== planIds.length) {
-        return errorResponse("One or more plans not found", 400);
-      }
-    }
-
     const course = await db.$transaction(async (tx) => {
       const instructor = await tx.instructor.findFirst({
         where: { id: assignedInstructorId, universityId, isActive: true },
@@ -189,6 +189,8 @@ export async function POST(req: Request) {
           category: category?.trim() || null,
           level: validLevel,
           accessType: aType,
+          price: finalPrice,
+          currency: finalCurrency,
           isPublished: !!isPublished,
           universityId,
           availabilityMode: validMode,
@@ -208,20 +210,21 @@ export async function POST(req: Request) {
         },
       });
 
-      if (aType === "PAID" && planIds.length > 0) {
-        await tx.coursePlanAccess.createMany({
-          data: planIds.map((pid) => ({ courseId: createdCourse.id, planId: pid })),
-        });
-      }
-
       return createdCourse;
     });
 
     if (!course) {
-      return errorResponse("Select an active instructor from your university", 400);
+      return errorResponse("Select an active instructor from your institute", 400);
     }
 
-    return NextResponse.json({ course: { id: course.id } });
+    return NextResponse.json({
+      course: {
+        id: course.id,
+        accessType: course.accessType,
+        price: course.price,
+        currency: course.currency,
+      },
+    });
   } catch (e) {
     const authErr = await handleAuthError(e);
     if (authErr) return authErr;

@@ -71,7 +71,6 @@ interface CourseRow {
   createdAt: string;
   topicsCount: number;
   videosCount: number;
-  planNames: string[];
 }
 
 interface CoursesResponse {
@@ -308,6 +307,11 @@ export function UniversityScheduling() {
           icon={<CalendarDays className="h-5 w-5" />}
           title="Couldn't load schedule"
           description={error}
+          action={
+            <Button variant="outline" onClick={() => refetch()}>
+              {t("common.retry")}
+            </Button>
+          }
         />
       ) : courses.length === 0 ? (
         <EmptyState

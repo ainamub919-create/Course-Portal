@@ -70,7 +70,7 @@ export function UniversitySidebar({ onNavigate }: { onNavigate?: () => void }) {
     navigate([""]);
   }
 
-  const uniName = user?.universityName || user?.name || "University";
+  const uniName = user?.universityName || user?.name || "Institute";
   const uniInitials = uniName
     .split(" ")
     .map((s) => s[0])

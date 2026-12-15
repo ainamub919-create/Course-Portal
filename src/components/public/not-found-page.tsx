@@ -4,7 +4,13 @@ import { Button } from "@/components/ui/button";
 import { Compass, ArrowRight, Home } from "lucide-react";
 import { useI18n } from "@/lib/i18n/store";
 
-export function NotFoundPage({ onHome }: { onHome: () => void }) {
+export function NotFoundPage({
+  onHome,
+  onBrowseCourses,
+}: {
+  onHome: () => void;
+  onBrowseCourses?: () => void;
+}) {
   const { t } = useI18n();
   return (
     <div className="relative min-h-[70vh] overflow-hidden bg-[#EDF3F2]">
@@ -39,7 +45,7 @@ export function NotFoundPage({ onHome }: { onHome: () => void }) {
           </Button>
           <Button
             variant="outline"
-            onClick={onHome}
+            onClick={onBrowseCourses || onHome}
             className="h-10 gap-2 px-5 border-border bg-card hover:bg-soft-sage rounded-full"
           >
             {t("notfound.browseCourses")}

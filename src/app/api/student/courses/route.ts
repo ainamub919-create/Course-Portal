@@ -1,10 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import {
-  requireStudent,
-  getStudentSubscription,
-  handleAuthError,
-} from "@/lib/auth";
+import { requireStudent, handleAuthError } from "@/lib/auth";
+import { evaluateCourseAvailability } from "@/lib/course-utils";
 
 export async function GET(req: Request) {
   try {
@@ -12,6 +9,7 @@ export async function GET(req: Request) {
     const url = new URL(req.url);
     const levelParam = url.searchParams.get("level")?.toUpperCase().trim();
     const sortParam = url.searchParams.get("sort")?.toLowerCase().trim();
+    const scopeParam = url.searchParams.get("scope")?.toLowerCase().trim();
     const validLevels = new Set(["BEGINNER", "INTERMEDIATE", "ADVANCED"]);
     const levelFilter =
       levelParam && validLevels.has(levelParam) ? levelParam : undefined;
@@ -20,9 +18,8 @@ export async function GET(req: Request) {
       ? { isPublished: true, level: levelFilter }
       : { isPublished: true };
 
-    // ─── BATCH: Fetch ALL data in parallel (7 queries at once) ───
     const [
-      subscription,
+      purchases,
       allCourses,
       universities,
       allVideoProgress,
@@ -30,51 +27,64 @@ export async function GET(req: Request) {
       allPassedAssessments,
       allPublishedVideos,
     ] = await Promise.all([
-      getStudentSubscription(user.id),
+      db.coursePurchase.findMany({
+        where: { studentId: user.id },
+        select: { courseId: true, pricePaid: true, currency: true, purchasedAt: true },
+      }),
       db.course.findMany({
         where: baseWhere,
         orderBy: { createdAt: "desc" },
         select: {
-          id: true, title: true, description: true, thumbnail: true,
-          category: true, accessType: true, level: true, createdAt: true,
+          id: true,
+          title: true,
+          description: true,
+          thumbnail: true,
+          category: true,
+          accessType: true,
+          price: true,
+          currency: true,
+          level: true,
+          availabilityMode: true,
+          startDate: true,
+          endDate: true,
+          enrollmentOpen: true,
+          isPublished: true,
+          createdAt: true,
           university: { select: { id: true, name: true, logo: true } },
-          planAccess: { include: { plan: { select: { id: true, name: true } } } },
         },
       }),
       db.university.findMany({
         orderBy: { name: "asc" },
         select: { id: true, name: true, logo: true },
       }),
-      // ALL video progress for this student
       db.videoProgress.findMany({
         where: { studentId: user.id },
         select: { videoId: true, isCompleted: true, updatedAt: true },
       }),
-      // ALL video questions (distinct videoIds)
       db.videoQuestion.findMany({
         distinct: ["videoId"],
         select: { videoId: true },
       }),
-      // ALL passed assessments
       db.videoAssessment.findMany({
         where: { studentId: user.id, passed: true },
         select: { videoId: true },
       }),
-      // ALL published videos
       db.videoLesson.findMany({
         where: { isPublished: true },
         select: {
-          id: true, courseId: true, title: true, thumbnail: true,
-          videoUrl: true, source: true, displayOrder: true,
+          id: true,
+          courseId: true,
+          title: true,
+          thumbnail: true,
+          videoUrl: true,
+          source: true,
+          displayOrder: true,
         },
         orderBy: { displayOrder: "asc" },
       }),
     ]);
 
-    // ─── Build lookup maps (in-memory) ───
-    const isSubActive = subscription?.status === "ACTIVE";
-    const subPlanId = subscription?.planId;
-
+    const purchasedMap = new Map(purchases.map((p) => [p.courseId, p]));
     const progressMap = new Map(allVideoProgress.map((p) => [p.videoId, p]));
     const questionVideoIds = new Set(allVideoQuestions.map((q) => q.videoId));
     const passedSet = new Set(allPassedAssessments.map((a) => a.videoId));
@@ -85,10 +95,6 @@ export async function GET(req: Request) {
       videosByCourse.get(v.courseId)!.push(v);
     }
 
-    // Topics count per course (batch query is expensive — approximate from videos)
-    // Actually fetch topics in the same batch would be ideal, but we can count
-    // distinct topicIds from the videos. For now, use a separate lightweight query.
-    // But to keep it fast, let's just fetch topic counts in one query.
     const courseIds = allCourses.map((c) => c.id);
     const topicCounts = await db.topic.groupBy({
       by: ["courseId"],
@@ -97,11 +103,12 @@ export async function GET(req: Request) {
     });
     const topicCountMap = new Map(topicCounts.map((t) => [t.courseId, t._count.id]));
 
-    // ─── Helper: compute completion stats inline ───
     function computeStats(courseId: string) {
       const videos = videosByCourse.get(courseId) || [];
       const totalVideos = videos.length;
-      if (totalVideos === 0) return { totalVideos: 0, completedVideos: 0, percent: 100, completedTopics: 0 };
+      if (totalVideos === 0) {
+        return { totalVideos: 0, completedVideos: 0, percent: 100, completedTopics: 0 };
+      }
       let completedVideos = 0;
       for (const v of videos) {
         const p = progressMap.get(v.id);
@@ -115,53 +122,110 @@ export async function GET(req: Request) {
       return { totalVideos, completedVideos, percent, completedTopics };
     }
 
-    // ─── Build accessible courses list ───
-    type AccessibleCourse = {
-      id: string; title: string; description: string | null; thumbnail: string | null;
-      firstVideoUrl: string | null; firstVideoSource: string | null;
-      category: string | null; accessType: "FREE" | "PAID";
+    type StudentCourseItem = {
+      id: string;
+      title: string;
+      description: string | null;
+      thumbnail: string | null;
+      firstVideoUrl: string | null;
+      firstVideoSource: string | null;
+      category: string | null;
+      accessType: "FREE" | "PAID";
+      price: number;
+      currency: string;
+      hasAccess: boolean;
+      isPurchased: boolean;
+      purchasedAt: string | null;
+      availabilityMode: "ALWAYS" | "SCHEDULED" | "LIMITED";
+      startDate: string | null;
+      endDate: string | null;
+      enrollmentOpen: boolean;
+      canEnroll: boolean;
+      canAccessContent: boolean;
+      statusTag: "OPEN" | "UPCOMING" | "ENDED" | "ENROLLMENT_CLOSED";
+      lockReason: string | null;
       level: "BEGINNER" | "INTERMEDIATE" | "ADVANCED";
       university: { id: string; name: string; logo: string | null } | null;
-      topicsCount: number; videosCount: number; completedVideos: number;
-      completedTopics: number; percent: number;
-      lastWatchedVideoId: string | null; lastWatchedVideoTitle: string | null;
-      lastWatchedAt: string | null; createdAt: string; popularity: number;
+      topicsCount: number;
+      videosCount: number;
+      completedVideos: number;
+      completedTopics: number;
+      percent: number;
+      lastWatchedVideoId: string | null;
+      lastWatchedVideoTitle: string | null;
+      lastWatchedAt: string | null;
+      createdAt: string;
+      popularity: number;
     };
 
-    const accessibleCourses: AccessibleCourse[] = [];
+    const items: StudentCourseItem[] = [];
+    let accessedCount = 0;
+
     for (const c of allCourses) {
-      let allowed = false;
-      if (c.accessType === "FREE") allowed = true;
-      else if (isSubActive && subPlanId)
-        allowed = c.planAccess.some((pa) => pa.planId === subPlanId);
-      if (!allowed) continue;
-
-      const stats = computeStats(c.id);
       const courseVideos = videosByCourse.get(c.id) || [];
+      const purchase = purchasedMap.get(c.id);
+      const isPurchased = Boolean(purchase);
+      const isFree = c.accessType === "FREE" || (c.price ?? 0) <= 0;
+      const hasProgress = courseVideos.some((v) => progressMap.has(v.id));
+      const isEnrolled = isPurchased || (isFree && hasProgress);
+      const availability = evaluateCourseAvailability(c, { isEnrolled });
+      const hasAccess = availability.canAccessContent;
+      if (hasAccess) accessedCount++;
+
+      if (scopeParam === "accessed" && !hasAccess) {
+        continue;
+      }
+
       const firstVideo = courseVideos[0];
+      const totalTopics = topicCountMap.get(c.id) || 0;
 
-      // Last-watched video in this course
-      const courseProgress = allVideoProgress
-        .filter((p) => courseVideos.some((v) => v.id === p.videoId))
-        .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
+      const stats = hasAccess
+        ? computeStats(c.id)
+        : {
+            totalVideos: courseVideos.length,
+            completedVideos: 0,
+            percent: 0,
+            completedTopics: 0,
+          };
+
+      const courseProgress = hasAccess
+        ? allVideoProgress
+            .filter((p) => courseVideos.some((v) => v.id === p.videoId))
+            .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
+        : [];
       const lastProgress = courseProgress[0];
-      const lastVideo = lastProgress ? allPublishedVideos.find((v) => v.id === lastProgress.videoId) : null;
+      const lastVideo = lastProgress
+        ? allPublishedVideos.find((v) => v.id === lastProgress.videoId)
+        : null;
 
-      // Popularity: count distinct students with progress in this course
-      // (approximate from the video data we have — count distinct videoIds with progress)
       const popularity = courseVideos.filter((v) => progressMap.has(v.id)).length;
-
       const uni = c.university;
-      accessibleCourses.push({
-        id: c.id, title: c.title, description: c.description,
+
+      items.push({
+        id: c.id,
+        title: c.title,
+        description: c.description,
         thumbnail: c.thumbnail || firstVideo?.thumbnail || null,
-        firstVideoUrl: firstVideo?.videoUrl || null,
-        firstVideoSource: firstVideo?.source || null,
+        firstVideoUrl: hasAccess ? (firstVideo?.videoUrl || null) : null,
+        firstVideoSource: hasAccess ? (firstVideo?.source || null) : null,
         category: c.category,
         accessType: c.accessType as "FREE" | "PAID",
+        price: isFree ? 0 : (c.price ?? 0),
+        currency: c.currency || "OMR",
+        hasAccess,
+        isPurchased,
+        purchasedAt: purchase?.purchasedAt ? purchase.purchasedAt.toISOString() : null,
+        availabilityMode: availability.availabilityMode,
+        startDate: availability.startDate,
+        endDate: availability.endDate,
+        enrollmentOpen: availability.enrollmentOpen,
+        canEnroll: availability.canEnroll,
+        canAccessContent: availability.canAccessContent,
+        statusTag: availability.statusTag,
+        lockReason: availability.lockReason,
         level: c.level as "BEGINNER" | "INTERMEDIATE" | "ADVANCED",
         university: uni ? { id: uni.id, name: uni.name, logo: uni.logo } : null,
-        topicsCount: topicCountMap.get(c.id) || 0,
+        topicsCount: totalTopics,
         videosCount: stats.totalVideos,
         completedVideos: stats.completedVideos,
         completedTopics: stats.completedTopics,
@@ -174,20 +238,19 @@ export async function GET(req: Request) {
       });
     }
 
-    // Apply sort
-    let sortedCourses = accessibleCourses;
+    let sortedCourses = items;
     if (sortParam === "popular") {
-      sortedCourses = [...accessibleCourses].sort((a, b) => (b.popularity ?? 0) - (a.popularity ?? 0));
+      sortedCourses = [...items].sort((a, b) => (b.popularity ?? 0) - (a.popularity ?? 0));
     } else if (sortParam === "alphabetical" || sortParam === "alpha") {
-      sortedCourses = [...accessibleCourses].sort((a, b) =>
+      sortedCourses = [...items].sort((a, b) =>
         a.title.localeCompare(b.title, undefined, { sensitivity: "base" })
       );
     }
 
     return NextResponse.json({
       courses: sortedCourses,
-      subscription,
-      expired: !isSubActive && subscription !== null,
+      totalCount: allCourses.length,
+      accessedCount,
       universities: universities.map((u) => ({ id: u.id, name: u.name, logo: u.logo })),
     });
   } catch (e) {

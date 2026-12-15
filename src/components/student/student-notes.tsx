@@ -220,18 +220,18 @@ export function StudentNotes() {
       {/* ─── Search + filter ─── */}
       <div className="flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+          <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t("notes.searchPlaceholder")}
-            className="pl-9"
+            className="ps-9 pe-9"
             aria-label={t("notes.searchNotes")}
           />
           {search && (
             <button
               onClick={() => setSearch("")}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground"
+              className="absolute end-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground"
               aria-label={t("notes.clearSearch")}
             >
               <X className="h-4 w-4" />
@@ -244,7 +244,7 @@ export function StudentNotes() {
             onValueChange={setCourseFilter}
           >
             <SelectTrigger className="w-full" aria-label={t("notes.filterByCourse")}>
-              <BookOpen className="h-4 w-4 text-muted-foreground mr-1.5" />
+              <BookOpen className="h-4 w-4 text-muted-foreground me-1.5 shrink-0" />
               <SelectValue placeholder={t("notes.allCourses")} />
             </SelectTrigger>
             <SelectContent>
@@ -272,7 +272,7 @@ export function StudentNotes() {
           action={
             total === 0 ? (
               <Button onClick={() => navigate(["student", "courses"])} className="gap-2">
-                {t("notes.browseCourses")} <ChevronRight className="h-4 w-4" />
+                {t("notes.browseCourses")} <ChevronRight className="h-4 w-4 rtl-mirror" />
               </Button>
             ) : (
               <Button
@@ -296,7 +296,14 @@ export function StudentNotes() {
               onEdit={() => openEdit(note)}
               onDelete={() => setDeleting(note)}
               onSeekVideo={() =>
-                navigate(["student", "learn", note.courseId])
+                navigate(["student", "learn", note.courseId], {
+                  video: note.videoId || undefined,
+                  t:
+                    note.videoTimestamp !== null
+                      ? String(Math.floor(note.videoTimestamp))
+                      : undefined,
+                  tab: "notes",
+                })
               }
             />
           ))}
@@ -399,11 +406,11 @@ function NoteCard({
               </p>
             )}
           </div>
-          <div className="flex items-center gap-1 shrink-0 opacity-60 group-hover:opacity-100 transition-opacity">
+          <div className="flex items-center gap-1 shrink-0 opacity-100 sm:opacity-60 sm:group-hover:opacity-100 transition-opacity">
             <Button
               variant="ghost"
               size="icon"
-              className="h-7 w-7 text-muted-foreground hover:text-accent"
+              className="h-8 w-8 text-muted-foreground hover:text-accent"
               onClick={onEdit}
               aria-label={t("notes.editNoteAria")}
             >
@@ -412,7 +419,7 @@ function NoteCard({
             <Button
               variant="ghost"
               size="icon"
-              className="h-7 w-7 text-muted-foreground hover:text-destructive"
+              className="h-8 w-8 text-muted-foreground hover:text-destructive"
               onClick={onDelete}
               aria-label={t("notes.deleteNoteAria")}
             >

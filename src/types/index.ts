@@ -15,21 +15,6 @@ export interface PublicUser {
   universityLogo: string | null;
 }
 
-export interface SubscriptionPlanPublic {
-  id: string;
-  name: string;
-  description: string | null;
-  price: number;
-  currency: string;
-  duration: number;
-  durationUnit: "DAYS" | "WEEKS" | "MONTHS" | "YEARS";
-  features: string[];
-  benefits: string[];
-  isActive: boolean;
-  isPopular: boolean;
-  createdAt: string;
-}
-
 export interface CoursePublic {
   id: string;
   title: string;
@@ -37,11 +22,23 @@ export interface CoursePublic {
   thumbnail: string | null;
   category: string | null;
   accessType: "FREE" | "PAID";
+  price: number;
+  currency: string;
   level?: "BEGINNER" | "INTERMEDIATE" | "ADVANCED";
   isPublished: boolean;
   topicsCount: number;
   videosCount: number;
-  planNames: string[];
+  hasAccess?: boolean;
+  isPurchased?: boolean;
+  purchasedAt?: string | null;
+  availabilityMode?: "ALWAYS" | "SCHEDULED" | "LIMITED";
+  startDate?: string | null;
+  endDate?: string | null;
+  enrollmentOpen?: boolean;
+  canEnroll?: boolean;
+  canAccessContent?: boolean;
+  statusTag?: "OPEN" | "UPCOMING" | "ENDED" | "ENROLLMENT_CLOSED";
+  lockReason?: string | null;
   university?: { id: string; name: string; logo: string | null } | null;
 }
 

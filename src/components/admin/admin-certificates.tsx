@@ -125,7 +125,17 @@ export function AdminCertificates() {
             ))}
           </div>
         ) : error ? (
-          <EmptyState className="m-4" icon={<Award className="h-5 w-5" />} title={t("common.error")} description={error} />
+          <EmptyState
+            className="m-4"
+            icon={<Award className="h-5 w-5" />}
+            title={t("common.error")}
+            description={error}
+            action={
+              <Button variant="outline" onClick={() => refetch()}>
+                {t("common.retry")}
+              </Button>
+            }
+          />
         ) : filtered.length === 0 ? (
           <EmptyState
             className="m-4"
@@ -226,8 +236,9 @@ function IssuedCertificatesDialog({
   onOpenChange: (v: boolean) => void;
   onRefresh: () => void;
 }) {
+  const { t } = useI18n();
   const courseId = row?.courseId;
-  const { data, loading, error } = useApiFetch<{ certificates: IssuedCertificate[] }>(
+  const { data, loading, error, refetch } = useApiFetch<{ certificates: IssuedCertificate[] }>(
     courseId ? `/api/admin/certificates?courseId=${courseId}` : null,
     { skip: !courseId }
   );
@@ -251,7 +262,16 @@ function IssuedCertificatesDialog({
             ))}
           </div>
         ) : error ? (
-          <EmptyState icon={<Award className="h-5 w-5" />} title="Couldn't load certificates" description={error} />
+          <EmptyState
+            icon={<Award className="h-5 w-5" />}
+            title="Couldn't load certificates"
+            description={error}
+            action={
+              <Button variant="outline" onClick={() => refetch()}>
+                {t("common.retry")}
+              </Button>
+            }
+          />
         ) : certs.length === 0 ? (
           <EmptyState icon={<Award className="h-5 w-5" />} title="No certificates issued yet" description="Once students complete this course, their certificates will appear here." />
         ) : (
@@ -283,7 +303,7 @@ function IssuedCertificatesDialog({
                     </TableCell>
                     <TableCell className="text-right">
                       <a
-                        href={`/api/public/certificates/${c.certificateNumber}`}
+                        href={`/api/public/certificates/${encodeURIComponent(c.certificateNumber)}?print=1`}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-accent"

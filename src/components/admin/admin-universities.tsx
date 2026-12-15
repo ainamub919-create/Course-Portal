@@ -41,6 +41,7 @@ import {
   DrawerTitle,
 } from "@/components/ui/drawer";
 import { EmptyState } from "@/components/shared/empty-state";
+import { SafeImage } from "@/components/shared/safe-image";
 import { UniversityLogo } from "@/components/shared/university-badge";
 import { useApiFetch, apiPost, apiUpload } from "@/hooks/use-api";
 import { useAppStore } from "@/stores/app-store";
@@ -191,6 +192,11 @@ export function AdminUniversities() {
           icon={<Building2 className="h-5 w-5" />}
           title={t("common.error")}
           description={error}
+          action={
+            <Button variant="outline" onClick={() => refetch()}>
+              {t("common.retry")}
+            </Button>
+          }
         />
       ) : universities.length === 0 ? (
         <EmptyState
@@ -564,19 +570,20 @@ function UniversityFormDialog({
             <Label className="text-xs font-medium text-muted-foreground">{t("admin.universityLogo")}</Label>
             <div className="flex items-center gap-3">
               <div className="h-16 w-16 overflow-hidden rounded-lg bg-muted flex items-center justify-center shrink-0 ring-1 ring-border">
-                {values.logoPreview ? (
-                  <img
-                    src={values.logoPreview}
-                    alt=""
-                    className="h-full w-full object-contain p-1"
-                  />
-                ) : previewInitials ? (
-                  <span className="font-heading text-lg font-bold text-primary">
-                    {previewInitials}
-                  </span>
-                ) : (
-                  <Building2 className="h-5 w-5 text-muted-foreground" />
-                )}
+                <SafeImage
+                  src={values.logoPreview}
+                  alt=""
+                  className="h-full w-full object-contain p-1"
+                  fallback={
+                    previewInitials ? (
+                      <span className="font-heading text-lg font-bold text-primary">
+                        {previewInitials}
+                      </span>
+                    ) : (
+                      <Building2 className="h-5 w-5 text-muted-foreground" />
+                    )
+                  }
+                />
               </div>
               <div className="flex-1 space-y-1.5">
                 <label className="inline-flex items-center gap-1.5 cursor-pointer text-xs text-accent hover:underline">
@@ -677,7 +684,7 @@ function UniversityDetailDrawer({
 }) {
   const { t } = useI18n();
   const open = !!target;
-  const { data, loading, error } = useApiFetch<UniversityDetailResponse>(
+  const { data, loading, error, refetch } = useApiFetch<UniversityDetailResponse>(
     target ? `/api/admin/universities/${target.id}` : null,
   );
 
@@ -719,6 +726,11 @@ function UniversityDetailDrawer({
                 icon={<Building2 className="h-5 w-5" />}
                 title={t("common.error")}
                 description={error}
+                action={
+                  <Button variant="outline" onClick={() => refetch()}>
+                    {t("common.retry")}
+                  </Button>
+                }
               />
             ) : university ? (
               <>
@@ -872,17 +884,16 @@ function CourseRowItem({ course }: { course: UniversityCourseRow }) {
     <Card className="border-border p-3 transition-colors duration-200 hover:bg-muted/30">
       <div className="flex items-start gap-3">
         <div className="h-12 w-20 shrink-0 overflow-hidden rounded-md bg-muted ring-1 ring-border">
-          {course.thumbnail ? (
-            <img
-              src={course.thumbnail}
-              alt=""
-              className="h-full w-full object-cover"
-            />
-          ) : (
-            <div className="flex h-full w-full items-center justify-center text-muted-foreground">
-              <BookOpen className="h-4 w-4" />
-            </div>
-          )}
+          <SafeImage
+            src={course.thumbnail}
+            alt=""
+            className="h-full w-full object-cover"
+            fallback={
+              <div className="flex h-full w-full items-center justify-center text-muted-foreground">
+                <BookOpen className="h-4 w-4" />
+              </div>
+            }
+          />
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">

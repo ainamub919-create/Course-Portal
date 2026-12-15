@@ -43,16 +43,19 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/shared/empty-state";
+import { SafeImage } from "@/components/shared/safe-image";
 import { useApiFetch, apiPost, apiUpload } from "@/hooks/use-api";
 import { useAppStore } from "@/stores/app-store";
 import { useI18n } from "@/lib/i18n/store";
 import { toast } from "@/hooks/use-toast";
-import { formatDate, type SubscriptionPlanPublic } from "@/types";
+import { formatDate, formatPrice } from "@/types";
 import { CourseThumbnail } from "@/components/shared/course-thumbnail";
 import {
   BookOpen, Search, Plus, MoreHorizontal, Pencil, Trash2, Settings2,
   Eye, EyeOff, Upload, PlayCircle, Video, Layers, CreditCard,
 } from "lucide-react";
+
+const PRESET_PRICES = [10, 25, 50, 100];
 
 interface CourseRow {
   id: string;
@@ -64,6 +67,8 @@ interface CourseRow {
   category: string | null;
   level: "BEGINNER" | "INTERMEDIATE" | "ADVANCED";
   accessType: "FREE" | "PAID";
+  price: number;
+  currency: string;
   isPublished: boolean;
   startDate: string | null;
   endDate: string | null;
@@ -72,14 +77,11 @@ interface CourseRow {
   createdAt: string;
   topicsCount: number;
   videosCount: number;
-  planNames: string[];
+  purchasesCount?: number;
 }
 
 interface CoursesResponse {
   courses: CourseRow[];
-}
-interface PlansResponse {
-  plans: SubscriptionPlanPublic[];
 }
 interface InstructorsResponse {
   instructors: { id: string; name: string; email: string; isActive: boolean }[];
@@ -97,7 +99,6 @@ export function UniversityCourses() {
   const [editTarget, setEditTarget] = useState<CourseRow | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<CourseRow | null>(null);
 
-  const { data: plansData } = useApiFetch<PlansResponse>("/api/public/plans");
   const {
     data: instructorsData,
     loading: instructorsLoading,
@@ -159,12 +160,12 @@ export function UniversityCourses() {
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div className="flex flex-1 flex-col gap-3 sm:flex-row sm:items-center">
             <div className="relative flex-1">
-              <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Search className="absolute start-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search your courses…"
-                className="h-9 rounded-lg pl-9 focus-visible:ring-2 focus-visible:ring-ring"
+                className="h-10 sm:h-9 rounded-lg ps-9 focus-visible:ring-2 focus-visible:ring-ring"
                 aria-label={t("common.search")}
               />
             </div>
@@ -245,6 +246,11 @@ export function UniversityCourses() {
           icon={<BookOpen className="h-5 w-5" />}
           title={t("common.error")}
           description={error}
+          action={
+            <Button variant="outline" onClick={() => refetch()}>
+              {t("common.retry")}
+            </Button>
+          }
         />
       ) : courses.length === 0 ? (
         <EmptyState
@@ -254,7 +260,7 @@ export function UniversityCourses() {
           description={
             isInstructor
               ? "No courses are assigned to your account yet."
-              : "Create your first course to start adding videos, materials and assignments for your university."
+              : "Create your first course to start adding videos, materials and assignments for your institute."
           }
           action={
             !isInstructor ? (
@@ -285,7 +291,6 @@ export function UniversityCourses() {
           <CourseFormDialog
             open={addOpen}
             onOpenChange={setAddOpen}
-            plans={plansData?.plans || []}
             instructors={instructorsData?.instructors || []}
             instructorsLoading={instructorsLoading}
             instructorsError={instructorsError}
@@ -311,7 +316,6 @@ export function UniversityCourses() {
             open={!!editTarget}
             onOpenChange={(v) => !v && setEditTarget(null)}
             target={editTarget}
-            plans={plansData?.plans || []}
             instructors={instructorsData?.instructors || []}
             instructorsLoading={instructorsLoading}
             instructorsError={instructorsError}
@@ -372,9 +376,10 @@ interface CourseFormValues {
   category: string;
   level: "BEGINNER" | "INTERMEDIATE" | "ADVANCED";
   accessType: "FREE" | "PAID";
+  price: string;
+  currency: string;
   isPublished: boolean;
   thumbnail: string;
-  planIds: string[];
   startDate: string;
   endDate: string;
   availabilityMode: "ALWAYS" | "SCHEDULED" | "LIMITED";
@@ -385,7 +390,6 @@ function CourseFormDialog({
   open,
   onOpenChange,
   target,
-  plans,
   instructors,
   instructorsLoading,
   instructorsError,
@@ -396,7 +400,6 @@ function CourseFormDialog({
   open: boolean;
   onOpenChange: (v: boolean) => void;
   target?: CourseRow | null;
-  plans: SubscriptionPlanPublic[];
   instructors: InstructorsResponse["instructors"];
   instructorsLoading: boolean;
   instructorsError: string | null;
@@ -411,9 +414,10 @@ function CourseFormDialog({
     category: "",
     level: "BEGINNER",
     accessType: "FREE",
+    price: "",
+    currency: "OMR",
     isPublished: false,
     thumbnail: "",
-    planIds: [],
     startDate: "",
     endDate: "",
     availabilityMode: "ALWAYS",
@@ -452,9 +456,10 @@ function CourseFormDialog({
         category: target.category || "",
         level: target.level,
         accessType: target.accessType,
+        price: target.accessType === "PAID" && target.price > 0 ? String(target.price) : "",
+        currency: target.currency || "OMR",
         isPublished: target.isPublished,
         thumbnail: target.thumbnail || "",
-        planIds: [],
         startDate: toLocalDate(target.startDate),
         endDate: toLocalDate(target.endDate),
         availabilityMode: target.availabilityMode,
@@ -467,9 +472,10 @@ function CourseFormDialog({
         category: "",
         level: "BEGINNER",
         accessType: "FREE",
+        price: "",
+        currency: "OMR",
         isPublished: false,
         thumbnail: "",
-        planIds: [],
         startDate: "",
         endDate: "",
         availabilityMode: "ALWAYS",
@@ -477,15 +483,6 @@ function CourseFormDialog({
       });
     }
   }, [target, open]);
-
-  function togglePlan(id: string) {
-    setValues((v) => ({
-      ...v,
-      planIds: v.planIds.includes(id)
-        ? v.planIds.filter((p) => p !== id)
-        : [...v.planIds, id],
-    }));
-  }
 
   async function uploadThumbnail(file: File) {
     if (!target) {
@@ -527,10 +524,11 @@ function CourseFormDialog({
       });
       return;
     }
-    if (values.accessType === "PAID" && values.planIds.length === 0) {
+    const parsedPrice = Number(values.price);
+    if (values.accessType === "PAID" && (!Number.isFinite(parsedPrice) || parsedPrice <= 0)) {
       toast({
-        title: "Select at least one plan",
-        description: "Paid courses must be assigned to one or more subscription plans.",
+        title: "Valid price required",
+        description: "Select a preset price or enter a custom price greater than 0.",
         variant: "destructive",
       });
       return;
@@ -548,6 +546,8 @@ function CourseFormDialog({
       return;
     }
 
+    const finalPrice = values.accessType === "FREE" ? 0 : Math.round(parsedPrice * 100) / 100;
+
     setSaving(true);
     try {
       if (isEdit && target) {
@@ -557,12 +557,13 @@ function CourseFormDialog({
           category: values.category.trim() || null,
           level: values.level,
           accessType: values.accessType,
+          price: finalPrice,
+          currency: values.currency || "OMR",
           isPublished: values.isPublished,
           thumbnail: values.thumbnail || null,
           availabilityMode: values.availabilityMode,
           startDate: values.startDate || null,
           endDate: values.endDate || null,
-          ...(values.accessType === "PAID" ? { planIds: values.planIds } : {}),
         }, { method: "PUT" });
         onSaved();
       } else {
@@ -574,9 +575,10 @@ function CourseFormDialog({
             category: values.category.trim() || null,
             level: values.level,
             accessType: values.accessType,
+            price: finalPrice,
+            currency: values.currency || "OMR",
             isPublished: values.isPublished,
             thumbnail: values.thumbnail || null,
-            planIds: values.planIds,
             availabilityMode: values.availabilityMode,
             startDate: values.startDate || null,
             endDate: values.endDate || null,
@@ -610,8 +612,8 @@ function CourseFormDialog({
           </DialogTitle>
           <DialogDescription>
             {isEdit
-              ? "Update the course details and subscription plan access."
-              : "Create the course and assign an instructor. The instructor will manage its learning content."}
+              ? "Update course details and per-course pricing."
+              : "Create the course, choose Free or set a price, and assign an instructor."}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3 max-h-[60vh] overflow-y-auto pr-1 scrollbar-thin">
@@ -796,54 +798,64 @@ function CourseFormDialog({
           )}
 
           <div className="space-y-1.5">
-            <Label className="text-xs font-medium text-muted-foreground">Access Type</Label>
+            <Label className="text-xs font-medium text-muted-foreground">Course Pricing</Label>
             <Select
               value={values.accessType}
               onValueChange={(v) =>
-                setValues({ ...values, accessType: v as "FREE" | "PAID" })
+                setValues((cur) => ({
+                  ...cur,
+                  accessType: v as "FREE" | "PAID",
+                  price: v === "FREE" ? "0" : cur.price && Number(cur.price) > 0 ? cur.price : "25",
+                }))
               }
             >
               <SelectTrigger className="w-full h-9 rounded-lg">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="FREE">Free — Open to all</SelectItem>
-                <SelectItem value="PAID">Paid — Plan-gated</SelectItem>
+                <SelectItem value="FREE">Free — Open to all students</SelectItem>
+                <SelectItem value="PAID">Paid — Set a course price</SelectItem>
               </SelectContent>
             </Select>
           </div>
 
           {values.accessType === "PAID" && (
-            <div className="space-y-2 rounded-lg border border-border p-3 bg-muted/30">
+            <div className="space-y-2.5 rounded-lg border border-border p-3 bg-muted/30">
               <Label className="text-[11px] uppercase tracking-wider text-muted-foreground">
-                Required Plans
+                Select Preset or Enter Price ({values.currency || "OMR"})
               </Label>
-              <p className="text-xs text-muted-foreground -mt-1">
-                Students with any of these plans can access this course.
-              </p>
-              {plans.length === 0 ? (
-                <p className="text-xs text-destructive">
-                  No subscription plans exist yet. Contact the platform admin.
-                </p>
-              ) : (
-                <div className="space-y-2 max-h-32 overflow-y-auto scrollbar-thin">
-                  {plans.map((p) => (
-                    <label
-                      key={p.id}
-                      className="flex items-center gap-2 cursor-pointer rounded-md p-1.5 transition-colors hover:bg-background"
+              <div className="flex flex-wrap gap-1.5">
+                {PRESET_PRICES.map((preset) => {
+                  const selected = Number(values.price) === preset;
+                  return (
+                    <Button
+                      key={preset}
+                      type="button"
+                      size="sm"
+                      variant={selected ? "default" : "outline"}
+                      className="h-7 px-2.5 text-xs"
+                      onClick={() => setValues((cur) => ({ ...cur, price: String(preset) }))}
                     >
-                      <Checkbox
-                        checked={values.planIds.includes(p.id)}
-                        onCheckedChange={() => togglePlan(p.id)}
-                      />
-                      <span className="text-sm text-foreground">{p.name}</span>
-                      <Badge variant="outline" className="ml-auto text-xs">
-                        {p.price} {p.currency}
-                      </Badge>
-                    </label>
-                  ))}
-                </div>
-              )}
+                      {preset} {values.currency || "OMR"}
+                    </Button>
+                  );
+                })}
+              </div>
+              <div className="flex items-center gap-2">
+                <Input
+                  id="cf-price"
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  value={values.price}
+                  onChange={(e) => setValues({ ...values, price: e.target.value })}
+                  placeholder="Enter custom price e.g. 25"
+                  className="h-9 rounded-lg flex-1"
+                />
+                <Badge variant="outline" className="h-9 px-3 text-xs font-semibold shrink-0">
+                  {values.currency || "OMR"}
+                </Badge>
+              </div>
             </div>
           )}
 
@@ -852,11 +864,12 @@ function CourseFormDialog({
             <Label className="text-xs font-medium text-muted-foreground">Thumbnail</Label>
             <div className="flex items-center gap-3">
               <div className="h-16 w-24 overflow-hidden rounded-lg bg-muted flex items-center justify-center shrink-0 ring-1 ring-border">
-                {pendingThumbPreview || values.thumbnail ? (
-                  <img src={pendingThumbPreview || values.thumbnail} alt="" className="h-full w-full object-cover" />
-                ) : (
-                  <PlayCircle className="h-5 w-5 text-muted-foreground" />
-                )}
+                <SafeImage
+                  src={pendingThumbPreview || values.thumbnail}
+                  alt=""
+                  className="h-full w-full object-cover"
+                  fallback={<PlayCircle className="h-5 w-5 text-muted-foreground" />}
+                />
               </div>
               <div className="flex-1 space-y-1.5">
                 <Input
@@ -942,7 +955,7 @@ function CourseCard({
   return (
     <Card className="group card-glow flex flex-col overflow-hidden rounded-lg border-border p-0 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-accent/40">
       {/* Cover image */}
-      <button onClick={onManage} className="relative h-36 overflow-hidden bg-muted text-left">
+      <button onClick={onManage} className="relative h-36 overflow-hidden bg-muted text-start">
         <CourseThumbnail
           thumbnail={course.thumbnail}
           firstVideoUrl={course.firstVideoUrl}
@@ -951,14 +964,14 @@ function CourseCard({
           className="h-full w-full"
         />
         {/* Badge overlays */}
-        <div className="absolute top-3 left-3 flex gap-1.5">
+        <div className="absolute top-3 start-3 flex flex-wrap max-w-[62%] gap-1.5">
           {course.accessType === "FREE" ? (
             <Badge className="border-0 bg-success/95 text-success-foreground backdrop-blur shadow-sm">
               Free
             </Badge>
           ) : (
             <Badge className="border-0 bg-primary/95 text-primary-foreground backdrop-blur shadow-sm">
-              Paid
+              {formatPrice(course.price ?? 0, course.currency || "OMR")}
             </Badge>
           )}
           {course.category && (
@@ -970,7 +983,7 @@ function CourseCard({
             </Badge>
           )}
         </div>
-        <div className="absolute top-3 right-3">
+        <div className="absolute top-3 end-3">
           {course.isPublished ? (
             <Badge className="border-0 bg-success/95 text-success-foreground backdrop-blur shadow-sm gap-1">
               Published
@@ -988,7 +1001,7 @@ function CourseCard({
 
       {/* Content */}
       <div className="flex flex-1 flex-col p-5">
-        <button onClick={onManage} className="text-left">
+        <button onClick={onManage} className="text-start">
           <h3 className="font-heading font-semibold text-foreground line-clamp-1 transition-colors duration-200 group-hover:text-accent">
             {course.title}
           </h3>
@@ -1009,11 +1022,12 @@ function CourseCard({
             <span className="font-semibold text-foreground">{course.videosCount}</span>{" "}
             {course.videosCount === 1 ? "lesson" : "lessons"}
           </span>
-          {course.accessType === "PAID" && course.planNames.length > 0 && (
+          {course.accessType === "PAID" && (
             <span className="flex items-center gap-1 text-muted-foreground truncate">
               <CreditCard className="h-3.5 w-3.5 text-accent" />
-              <span className="font-semibold text-foreground">{course.planNames.length}</span>{" "}
-              {course.planNames.length === 1 ? "plan" : "plans"}
+              <span className="font-semibold text-foreground">
+                {formatPrice(course.price ?? 0, course.currency || "OMR")}
+              </span>
             </span>
           )}
         </div>

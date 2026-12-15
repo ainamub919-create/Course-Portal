@@ -31,9 +31,7 @@ export async function GET(
           },
         },
         certificateTemplate: true,
-        planAccess: {
-          include: { plan: { select: { id: true, name: true } } },
-        },
+        _count: { select: { purchases: true } },
       },
     });
     if (!course) return errorResponse("Course not found", 404);
@@ -46,6 +44,9 @@ export async function GET(
         thumbnail: course.thumbnail,
         category: course.category,
         accessType: course.accessType,
+        price: course.accessType === "FREE" ? 0 : course.price ?? 0,
+        currency: course.currency || "OMR",
+        purchasesCount: course._count?.purchases ?? 0,
         isPublished: course.isPublished,
         createdAt: course.createdAt,
         updatedAt: course.updatedAt,
@@ -105,11 +106,6 @@ export async function GET(
               layout: course.certificateTemplate.layout,
             }
           : null,
-        planAccess: course.planAccess.map((p) => ({
-          id: p.id,
-          planId: p.planId,
-          planName: p.plan.name,
-        })),
       },
     });
   } catch (e) {
@@ -134,26 +130,42 @@ export async function PUT(
       thumbnail,
       category,
       accessType,
+      price,
+      currency,
       isPublished,
-      planIds,
     } = body as {
       title?: string;
       description?: string | null;
       thumbnail?: string | null;
       category?: string | null;
       accessType?: "FREE" | "PAID";
+      price?: number | string;
+      currency?: string;
       isPublished?: boolean;
-      planIds?: string[];
     };
 
     const existing = await db.course.findUnique({ where: { id } });
     if (!existing) return errorResponse("Course not found", 404);
 
     const aType = accessType === "PAID" ? "PAID" : accessType === "FREE" ? "FREE" : existing.accessType;
-
-    if (aType === "PAID" && planIds && planIds.length === 0) {
-      return errorResponse("Paid courses must specify at least one plan", 400);
+    let finalPrice: number | undefined;
+    if (accessType !== undefined || price !== undefined) {
+      if (aType === "FREE") {
+        finalPrice = 0;
+      } else {
+        const candidate = price !== undefined ? Number(price) : Number(existing.price ?? 0);
+        if (!Number.isFinite(candidate) || candidate <= 0) {
+          return errorResponse("Paid courses must have a price greater than 0", 400);
+        }
+        finalPrice = Math.round(candidate * 100) / 100;
+      }
     }
+    const finalCurrency =
+      currency !== undefined
+        ? typeof currency === "string" && currency.trim()
+          ? currency.trim().toUpperCase().slice(0, 8)
+          : "OMR"
+        : undefined;
 
     await db.course.update({
       where: { id },
@@ -163,33 +175,11 @@ export async function PUT(
         ...(thumbnail !== undefined ? { thumbnail: thumbnail?.trim() || null } : {}),
         ...(category !== undefined ? { category: category?.trim() || null } : {}),
         ...(accessType !== undefined ? { accessType: aType } : {}),
+        ...(finalPrice !== undefined ? { price: finalPrice } : {}),
+        ...(finalCurrency !== undefined ? { currency: finalCurrency } : {}),
         ...(isPublished !== undefined ? { isPublished: !!isPublished } : {}),
       },
     });
-
-    // Sync plan access if provided
-    if (planIds !== undefined) {
-      if (aType === "FREE") {
-        await db.coursePlanAccess.deleteMany({ where: { courseId: id } });
-      } else {
-        // Validate planIds exist
-        if (planIds.length > 0) {
-          const found = await db.subscriptionPlan.findMany({
-            where: { id: { in: planIds } },
-            select: { id: true },
-          });
-          if (found.length !== planIds.length) {
-            return errorResponse("One or more plans not found", 400);
-          }
-        }
-        await db.coursePlanAccess.deleteMany({ where: { courseId: id } });
-        if (planIds.length > 0) {
-          await db.coursePlanAccess.createMany({
-            data: planIds.map((pid) => ({ courseId: id, planId: pid })),
-          });
-        }
-      }
-    }
 
     return NextResponse.json({ ok: true });
   } catch (e) {

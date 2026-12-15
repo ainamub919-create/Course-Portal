@@ -16,10 +16,11 @@ import {
 import { useApiFetch } from "@/hooks/use-api";
 import {
   ArrowLeft, ArrowRight, BookOpen, Video, Building2, Globe, Mail,
-  Phone, MapPin, ShieldCheck, Lock, Search, X, GraduationCap,
+  Phone, MapPin, Search, X, GraduationCap,
   CheckCircle2, Users, SlidersHorizontal,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { formatPrice } from "@/types";
 
 interface UniversityProfile {
   id: string;
@@ -45,10 +46,14 @@ interface ProfileCourse {
   firstVideoSource: string | null;
   category: string | null;
   accessType: "FREE" | "PAID";
+  price: number;
+  currency: string;
   level: "BEGINNER" | "INTERMEDIATE" | "ADVANCED";
+  canEnroll?: boolean;
+  statusTag?: "OPEN" | "UPCOMING" | "ENDED" | "ENROLLMENT_CLOSED";
+  lockReason?: string | null;
   topicsCount: number;
   videosCount: number;
-  planNames: string[];
 }
 
 interface UniversityProfileData {
@@ -137,8 +142,8 @@ export function UniversityProfilePage({ universityId }: { universityId: string }
       <div className="mx-auto max-w-4xl px-4 py-16">
         <EmptyState
           icon={<Building2 className="h-5 w-5" />}
-          title={error || "University not found"}
-          description="The university you're looking for may have been removed or is temporarily unavailable."
+          title={error || "Institute not found"}
+          description="The institute you're looking for may have been removed or is temporarily unavailable."
           action={
             <Button onClick={() => navigate(["courses"])} className="gap-2">
               <ArrowLeft className="h-4 w-4" /> Back to catalog
@@ -160,7 +165,7 @@ export function UniversityProfilePage({ universityId }: { universityId: string }
         onClick={() => navigate(["courses"])}
         className="group inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-accent transition-colors mb-6"
       >
-        <ArrowLeft className="h-4 w-4 group-hover:-translate-x-0.5 transition-transform" />
+        <ArrowLeft className="h-4 w-4 group-hover:-translate-x-0.5 transition-transform rtl-mirror" />
         Back to catalog
       </button>
 
@@ -190,8 +195,8 @@ export function UniversityProfilePage({ universityId }: { universityId: string }
         {/* Branding row */}
         <CardContent className="relative p-4 sm:p-6 md:p-8">
           {/* Logo overlapping cover */}
-          <div className="-mt-14 sm:-mt-20 md:-mt-24 mb-4 flex flex-col sm:flex-row sm:items-end gap-4">
-            <div className="flex h-20 w-20 sm:h-24 sm:w-24 md:h-28 md:w-28 items-center justify-center rounded-2xl bg-card shadow-md ring-1 ring-border overflow-hidden shrink-0">
+          <div className="-mt-12 sm:-mt-20 md:-mt-24 mb-5 flex flex-col sm:flex-row sm:items-end gap-4">
+            <div className="flex h-20 w-20 sm:h-24 sm:w-24 md:h-28 md:w-28 items-center justify-center rounded-2xl bg-card shadow-md ring-2 ring-card overflow-hidden shrink-0">
               <UniversityLogo
                 src={university.logo}
                 alt={university.name}
@@ -209,17 +214,17 @@ export function UniversityProfilePage({ universityId }: { universityId: string }
                   .filter(Boolean)
                   .join(" · ")}
               </p>
-              <h1 className="font-heading text-2xl md:text-3xl font-bold tracking-tight text-foreground">
+              <h1 className="font-heading text-2xl md:text-3xl font-bold tracking-tight text-foreground break-words">
                 {university.name}
               </h1>
             </div>
-            <div className="flex flex-wrap gap-2 sm:pb-2">
+            <div className="flex flex-wrap items-center gap-2 sm:pb-2 w-full sm:w-auto">
               {university.website && (
                 <Button
                   size="sm"
                   variant="outline"
                   asChild
-                  className="gap-1.5 border-border bg-card hover:bg-soft-sage"
+                  className="gap-1.5 h-10 sm:h-9 border-border bg-card hover:bg-soft-sage"
                 >
                   <a
                     href={university.website}
@@ -233,7 +238,7 @@ export function UniversityProfilePage({ universityId }: { universityId: string }
               <Button
                 size="sm"
                 onClick={() => navigate(["register"])}
-                className="gap-2 shadow-sm bg-[#D49C2F] text-[#1C2827] font-semibold hover:bg-[#C48D23] rounded-full px-4"
+                className="gap-2 h-10 sm:h-9 shadow-sm bg-[#D49C2F] text-[#1C2827] font-semibold hover:bg-[#C48D23] rounded-full px-5"
               >
                 Enroll <ArrowRight className="h-4 w-4 rtl-mirror" />
               </Button>
@@ -337,8 +342,8 @@ export function UniversityProfilePage({ universityId }: { universityId: string }
             Explore {university.name}&apos;s catalog
           </h2>
           <p className="text-sm text-muted-foreground max-w-2xl">
-            Browse all published courses from this university. Register an account and pick a
-            learning plan to start your journey.
+            Browse all published courses from this institute. Create an account to access free
+            courses or purchase paid courses individually.
           </p>
         </div>
 
@@ -350,7 +355,7 @@ export function UniversityProfilePage({ universityId }: { universityId: string }
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search this university's courses..."
+                placeholder="Search this institute's courses..."
                 className="w-full h-10 ps-9 pe-3 rounded-md border border-input bg-background text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 aria-label="Search courses"
               />
@@ -426,7 +431,7 @@ export function UniversityProfilePage({ universityId }: { universityId: string }
             title={courses.length === 0 ? "No courses published yet" : "No courses match your filters"}
             description={
               courses.length === 0
-                ? "This university hasn't published any courses yet. Check back soon."
+                ? "This institute hasn't published any courses yet. Check back soon."
                 : "Try adjusting your search or filters."
             }
             action={
@@ -463,15 +468,26 @@ function ProfileCourseCard({ course }: { course: ProfileCourse }) {
           firstVideoSource={course.firstVideoSource}
           alt={course.title}
           className="h-full w-full"
-          showPlayOverlay
+          showPlayOverlay={course.canEnroll !== false}
         />
+        {course.statusTag && course.statusTag !== "OPEN" && (
+          <div className="absolute top-2.5 end-2.5">
+            <Badge className="bg-black/75 text-white border-white/15 backdrop-blur-sm">
+              {course.statusTag === "UPCOMING"
+                ? "Upcoming"
+                : course.statusTag === "ENDED"
+                ? "Ended"
+                : "Enrollment Closed"}
+            </Badge>
+          </div>
+        )}
       </div>
 
       <CardContent className="p-5 space-y-3">
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
             <span className={course.accessType === "FREE" ? "font-semibold text-success" : "font-semibold text-accent"}>
-              {course.accessType === "FREE" ? "Free" : "Paid"}
+              {course.accessType === "FREE" ? "Free" : formatPrice(course.price, course.currency)}
             </span>
             <span aria-hidden="true">·</span>
             <span>{LEVEL_LABELS[course.level]}</span>
@@ -479,6 +495,12 @@ function ProfileCourseCard({ course }: { course: ProfileCourse }) {
               <>
                 <span aria-hidden="true">·</span>
                 <span className="truncate">{course.category}</span>
+              </>
+            )}
+            {course.lockReason && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="truncate text-warning font-medium">{course.lockReason}</span>
               </>
             )}
           </div>
@@ -497,11 +519,6 @@ function ProfileCourseCard({ course }: { course: ProfileCourse }) {
           <span className="flex items-center gap-1.5">
             <Video className="h-3.5 w-3.5 text-accent" /> {course.videosCount} lessons
           </span>
-          {course.accessType === "PAID" && course.planNames.length > 0 && (
-            <span className="flex items-center gap-1.5 truncate text-accent">
-              <ShieldCheck className="h-3.5 w-3.5" /> {course.planNames.join(", ")}
-            </span>
-          )}
         </div>
       </CardContent>
     </Card>
@@ -518,16 +535,16 @@ function StatPill({
   value: number;
 }) {
   return (
-    <Card className="p-4 shadow-sm">
-      <div className="flex items-center gap-3">
-        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent/10 text-accent ring-1 ring-accent/20">
+    <Card className="p-3.5 sm:p-4 shadow-sm">
+      <div className="flex items-center gap-3 min-w-0">
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent/10 text-accent ring-1 ring-accent/20">
           {icon}
         </div>
         <div className="min-w-0">
-          <p className="font-heading text-xl font-bold text-foreground leading-none">
+          <p className="font-heading text-lg sm:text-xl font-bold text-foreground leading-none tabular-nums">
             {value.toLocaleString()}
           </p>
-          <p className="text-xs text-muted-foreground mt-1.5 truncate">{label}</p>
+          <p className="text-xs text-muted-foreground mt-1.5 leading-snug line-clamp-2">{label}</p>
         </div>
       </div>
     </Card>

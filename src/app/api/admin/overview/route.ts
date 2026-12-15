@@ -11,8 +11,7 @@ export async function GET() {
       totalCourses,
       totalFreeCourses,
       totalPaidCourses,
-      totalActiveSubscriptions,
-      totalExpiredSubscriptions,
+      coursePurchases,
       totalAssignments,
       totalSubmittedAssignments,
       totalCertificatesIssued,
@@ -30,8 +29,7 @@ export async function GET() {
       db.course.count(),
       db.course.count({ where: { accessType: "FREE" } }),
       db.course.count({ where: { accessType: "PAID" } }),
-      db.subscription.count({ where: { status: "ACTIVE" } }),
-      db.subscription.count({ where: { status: "EXPIRED" } }),
+      db.coursePurchase.findMany({ select: { pricePaid: true } }),
       db.assignment.count(),
       db.assignmentSubmission.count(),
       db.certificate.count(),
@@ -64,7 +62,6 @@ export async function GET() {
           course: { select: { title: true } },
         },
       }),
-      // For course performance chart: top courses with their video + topic counts
       db.course.findMany({
         orderBy: { createdAt: "desc" },
         take: 8,
@@ -80,16 +77,18 @@ export async function GET() {
           },
         },
       }),
-      // Get all student IDs for completion bucket calculation
       db.user.findMany({
         where: { role: "STUDENT" },
         select: { id: true },
       }),
-      // Total universities registered on the platform
       db.university.count(),
     ]);
 
-    // Calculate course performance data for the bar chart
+    const totalCoursePurchases = coursePurchases.length;
+    const totalRevenue =
+      Math.round(coursePurchases.reduce((sum, p) => sum + (p.pricePaid || 0), 0) * 100) /
+      100;
+
     const coursePerformance = coursesRaw.map((c) => ({
       id: c.id,
       title: c.title.length > 20 ? c.title.slice(0, 18) + "…" : c.title,
@@ -98,24 +97,20 @@ export async function GET() {
       certificates: c._count.certificates,
     }));
 
-    // Calculate student completion buckets
-    // For each student, compute their average completion across accessible courses
     const studentCompletionBuckets = {
-      notStarted: 0, // 0%
-      beginner: 0, // 1-25%
-      intermediate: 0, // 26-50%
-      advanced: 0, // 51-75%
-      completed: 0, // 76-100%
+      notStarted: 0,
+      beginner: 0,
+      intermediate: 0,
+      advanced: 0,
+      completed: 0,
     };
 
-    // Get all completed video progress records grouped by student
     if (studentIdsRaw.length > 0 && totalVideoLessons > 0) {
       const allProgress = await db.videoProgress.findMany({
         where: { studentId: { in: studentIdsRaw.map((s) => s.id) } },
         select: { studentId: true, isCompleted: true },
       });
 
-      // Count completed videos per student
       const completedByStudent = new Map<string, number>();
       for (const p of allProgress) {
         if (p.isCompleted) {
@@ -126,7 +121,6 @@ export async function GET() {
         }
       }
 
-      // Calculate per-student completion ratio and bucket
       for (const student of studentIdsRaw) {
         const completed = completedByStudent.get(student.id) || 0;
         const ratio = totalVideoLessons > 0 ? completed / totalVideoLessons : 0;
@@ -141,13 +135,12 @@ export async function GET() {
     }
 
     return NextResponse.json({
-      // Original fields (unchanged)
       totalStudents,
       totalCourses,
       totalFreeCourses,
       totalPaidCourses,
-      totalActiveSubscriptions,
-      totalExpiredSubscriptions,
+      totalCoursePurchases,
+      totalRevenue,
       totalAssignments,
       totalSubmittedAssignments,
       totalCertificatesIssued,
@@ -175,7 +168,6 @@ export async function GET() {
         courseTitle: c.course.title,
         issuedAt: c.issuedAt,
       })),
-      // New fields for the redesigned dashboard
       totalVideoLessons,
       pendingReviews,
       coursePerformance,

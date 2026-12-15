@@ -31,7 +31,6 @@ export function PublicFooter() {
               {[
                 { labelKey: "nav.home", segments: [""] },
                 { labelKey: "nav.courses", segments: ["courses"] },
-                { labelKey: "nav.learningPlans", segments: ["plans"] },
                 { labelKey: "nav.about", segments: ["about"] },
                 { labelKey: "common.login", segments: ["login"] },
               ].map((item) => (

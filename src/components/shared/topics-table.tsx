@@ -452,7 +452,7 @@ export function TopicsTable({
             className={cn(
               "flex items-center justify-between gap-2 text-xs rounded-lg px-2.5 py-1.5",
               atLimit || limitWarning
-                ? "bg-amber-50 text-amber-800 border border-amber-200 dark:bg-amber-950/30 dark:text-amber-300 dark:border-amber-800/60"
+                ? "bg-warning/15 text-warning border border-warning/30"
                 : "text-muted-foreground"
             )}
           >

@@ -23,7 +23,7 @@ model User {
 
   university       University?
   instructor       Instructor?
-  subscriptions    Subscription[]
+  coursePurchases  CoursePurchase[]
   videoProgress    VideoProgress[]
   submissions      AssignmentSubmission[]
   certificates     Certificate[]
@@ -91,47 +91,6 @@ model University {
   @@index([level2Id])
 }
 
-model SubscriptionPlan {
-  id          String   @id @default(cuid())
-  name        String
-  description String?
-  price       Float
-  currency    String   @default("OMR")
-  duration    Int      @default(1)
-  durationUnit String  @default("MONTHS") // DAYS | WEEKS | MONTHS | YEARS
-  features    String   @default("[]") // JSON array of strings
-  benefits    String   @default("[]") // JSON array of strings
-  isActive    Boolean  @default(true)
-  isPopular   Boolean  @default(false)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-
-  subscriptions  Subscription[]
-  courseAccess   CoursePlanAccess[]
-}
-
-model Subscription {
-  id             String   @id @default(cuid())
-  studentId      String
-  planId         String
-  planName       String
-  planPrice      Float
-  planCurrency   String
-  planDuration   Int
-  planDurationUnit String
-  startDate      DateTime @default(now())
-  expiryDate     DateTime
-  status         String   @default("ACTIVE") // ACTIVE | EXPIRED
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-
-  student        User     @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  plan           SubscriptionPlan @relation(fields: [planId], references: [id])
-
-  @@index([studentId])
-  @@index([status])
-}
-
 model Course {
   id            String   @id @default(cuid())
   title         String
@@ -140,6 +99,8 @@ model Course {
   category      String?
   level         String   @default("BEGINNER") // BEGINNER | INTERMEDIATE | ADVANCED
   accessType    String   @default("FREE") // FREE | PAID
+  price         Float    @default(0)
+  currency      String   @default("OMR")
   isPublished   Boolean  @default(false)
   universityId  String?
   // Scheduling
@@ -155,7 +116,7 @@ model Course {
   videos         VideoLesson[]
   materials      LearningMaterial[]
   assignments    Assignment[]
-  planAccess     CoursePlanAccess[]
+  purchases      CoursePurchase[]
   certificates   Certificate[]
   certificateTemplate CertificateTemplate?
   discussions    Discussion[]
@@ -164,15 +125,20 @@ model Course {
   @@index([universityId])
 }
 
-model CoursePlanAccess {
-  id        String @id @default(cuid())
-  courseId  String
-  planId    String
+model CoursePurchase {
+  id          String   @id @default(cuid())
+  studentId   String
+  courseId    String
+  pricePaid   Float
+  currency    String   @default("OMR")
+  purchasedAt DateTime @default(now())
 
-  course    Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  plan      SubscriptionPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  student     User     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  course      Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
 
-  @@unique([courseId, planId])
+  @@unique([studentId, courseId])
+  @@index([studentId])
+  @@index([courseId])
 }
 
 model Topic {
@@ -498,4 +464,16 @@ model Notification {
 
   @@index([studentId])
   @@index([isRead])
+}
+
+// ─── Persistent Uploaded File Storage ───────────────────────────────────
+
+model StoredFile {
+  id        String   @id @default(cuid())
+  pathKey   String   @unique
+  mimeType  String   @default("application/octet-stream")
+  data      Bytes
+  size      Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }

@@ -26,7 +26,6 @@ const TITLES: Record<string, TranslationKey> = {
   materials: "common.learningMaterials",
   assignments: "common.assignments",
   submissions: "common.submissions",
-  plans: "common.subscriptionPlans",
   certificates: "common.certificateManagement",
   settings: "nav.settings",
 };
@@ -103,7 +102,7 @@ export function AdminTopbar({ onToggleSidebar }: { onToggleSidebar: () => void }
           <DropdownMenuContent align="end" className="w-56">
             <DropdownMenuLabel className="font-normal text-xs text-muted-foreground">
               {t("auth.yourDetails")}
-              <p className="mt-0.5 text-sm font-semibold text-foreground">{user?.email}</p>
+              <p className="mt-0.5 text-sm font-semibold text-foreground truncate">{user?.email}</p>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={logout} className="text-destructive gap-2 focus:bg-destructive/5">

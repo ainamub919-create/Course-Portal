@@ -5,7 +5,6 @@ import { PublicNavbar } from "./public-navbar";
 import { PublicFooter } from "./public-footer";
 import { HomePage } from "./home-page";
 import { CoursesPage } from "./courses-page";
-import { PlansPage } from "./plans-page";
 import { AboutPage } from "./about-page";
 import { LoginPage } from "./login-page";
 import { UniversityProfilePage } from "./university-profile-page";
@@ -26,11 +25,21 @@ const UNIVERSITY_DASHBOARD_SECTIONS = new Set([
   "overview",
   "courses",
   "materials",
+  "scheduling",
+  "notifications",
   "assignments",
   "submissions",
+  "discussions",
+  "students",
+  "course-analytics",
+  "assessment-analytics",
+  "announcements",
+  "instructors",
   "certificates",
-  "settings",
+  "branding",
   "revenue",
+  "settings",
+  "analytics",
 ]);
 
 export function PublicSite() {
@@ -76,10 +85,15 @@ export function PublicSite() {
     return <LoginPage initialMode="signup" />;
   }
 
-  // University public profile — /#/university/:id
-  // Renders only when <id> is NOT one of the reserved dashboard section names
-  // (those are guarded above).
-  if (first === "university" && second && !UNIVERSITY_DASHBOARD_SECTIONS.has(second)) {
+  // Institute public profile — /#/institutes/:id, /#/universities/:id, or /#/university/:id
+  // Renders when visiting /#/institutes/<id> or /#/universities/<id>
+  // or /#/university/<id> when <id> is NOT a reserved dashboard section name.
+  if (
+    ((first === "universities" || first === "institutes") && second) ||
+    ((first === "university" || first === "institute") &&
+      second &&
+      !UNIVERSITY_DASHBOARD_SECTIONS.has(second))
+  ) {
     return (
       <div className="min-h-screen flex flex-col bg-background overflow-x-hidden">
         <PublicNavbar />
@@ -98,16 +112,20 @@ export function PublicSite() {
       page = <HomePage />;
       break;
     case "courses":
+    case "universities":
+    case "institutes":
       page = <CoursesPage />;
-      break;
-    case "plans":
-      page = <PlansPage />;
       break;
     case "about":
       page = <AboutPage />;
       break;
     default:
-      page = <NotFoundPage onHome={() => navigate([""])} />;
+      page = (
+        <NotFoundPage
+          onHome={() => navigate([""])}
+          onBrowseCourses={() => navigate(["courses"])}
+        />
+      );
   }
 
   return (

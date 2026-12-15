@@ -70,7 +70,7 @@ export function UniversityTopbar({ onToggleSidebar }: { onToggleSidebar: () => v
     .join("")
     .toUpperCase();
 
-  const uniName = user?.universityName || "University";
+  const uniName = user?.universityName || "Institute";
 
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-2 sm:gap-4 border-b border-border bg-card/90 backdrop-blur px-3 sm:px-4 md:px-6 shadow-[0_1px_4px_rgba(56,76,75,0.05)] transition-shadow duration-300">
@@ -121,7 +121,7 @@ export function UniversityTopbar({ onToggleSidebar }: { onToggleSidebar: () => v
           <DropdownMenuContent align="end" className="w-56">
             <DropdownMenuLabel className="font-normal text-xs text-muted-foreground">
               {t("auth.yourDetails")}
-              <p className="mt-0.5 text-sm font-semibold text-foreground">{user?.email}</p>
+              <p className="mt-0.5 text-sm font-semibold text-foreground truncate">{user?.email}</p>
             </DropdownMenuLabel>
             {!isInstructor && (
               <>

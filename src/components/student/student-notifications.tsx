@@ -201,7 +201,7 @@ export function StudentNotifications() {
             <div className="relative flex h-10 w-10 items-center justify-center rounded-xl bg-accent/15 text-accent ring-1 ring-accent/20">
               <Bell className="h-5 w-5" />
               {unread > 0 && (
-                <span className="absolute -top-1.5 -right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold text-destructive-foreground ring-2 ring-card">
+                <span className="absolute -top-1.5 -end-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold text-destructive-foreground ring-2 ring-card">
                   {unread > 9 ? "9+" : unread}
                 </span>
               )}
@@ -417,7 +417,7 @@ function NotificationRow({
           {wasRecent && (
             <Badge
               variant="outline"
-              className="ml-1.5 text-[10px] px-1.5 py-0 h-4 border-border text-muted-foreground"
+              className="ms-1.5 text-[10px] px-1.5 py-0 h-4 border-border text-muted-foreground"
             >
               {t("notifications.recent")}
             </Badge>
@@ -431,7 +431,7 @@ function NotificationRow({
           <Button
             variant="ghost"
             size="sm"
-            className="h-7 gap-1.5 text-muted-foreground hover:text-accent opacity-0 group-hover:opacity-100 transition-opacity"
+            className="h-8 gap-1.5 text-muted-foreground hover:text-accent opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity"
             disabled={marking}
             onClick={(e) => {
               e.stopPropagation();

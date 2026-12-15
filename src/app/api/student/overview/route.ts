@@ -2,24 +2,19 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import {
   requireStudent,
-  getStudentSubscription,
   handleAuthError,
 } from "@/lib/auth";
 import { getPlatformSettings } from "@/lib/platform-settings";
 import { normalizeUploadUrl } from "@/lib/upload-url";
+import { evaluateCourseAvailability } from "@/lib/course-utils";
 
 export async function GET() {
   try {
     const user = await requireStudent();
     const firstName = user.name.split(" ")[0] || user.name;
 
-    // ─── BATCH 1: Fetch ALL data in parallel (9 queries at once) ───
-    // This replaces the old code that made 50+ sequential queries (calling
-    // getCourseCompletionStats per course + per assignment, each making 5
-    // queries). With a remote PostgreSQL database, each query has ~700ms
-    // latency, so 50 queries = 35 seconds. 9 parallel queries = ~1.4s.
     const [
-      subscription,
+      purchases,
       allCourses,
       allVideoProgress,
       allVideoQuestions,
@@ -31,9 +26,12 @@ export async function GET() {
       totalCertificatesCount,
       platformSettings,
     ] = await Promise.all([
-      // 1. Student subscription
-      getStudentSubscription(user.id),
-      // 2. All published courses with planAccess
+      // 1. Student course purchases
+      db.coursePurchase.findMany({
+        where: { studentId: user.id },
+        select: { courseId: true },
+      }),
+      // 2. All published courses
       db.course.findMany({
         where: { isPublished: true },
         orderBy: { createdAt: "desc" },
@@ -41,8 +39,13 @@ export async function GET() {
           id: true,
           title: true,
           thumbnail: true,
-          planAccess: { select: { planId: true } },
           accessType: true,
+          price: true,
+          isPublished: true,
+          availabilityMode: true,
+          startDate: true,
+          endDate: true,
+          enrollmentOpen: true,
           university: { select: { id: true, name: true, logo: true } },
         },
       }),
@@ -119,8 +122,7 @@ export async function GET() {
     ]);
 
     // ─── Build lookup maps (in-memory, no DB queries) ───
-    const isSubActive = subscription?.status === "ACTIVE";
-    const subPlanId = subscription?.planId;
+    const purchasedSet = new Set(purchases.map((p) => p.courseId));
 
     const progressMap = new Map(allVideoProgress.map((p) => [p.videoId, p]));
     const questionVideoIds = new Set(allVideoQuestions.map((q) => q.videoId));
@@ -131,15 +133,16 @@ export async function GET() {
       videosByCourse.get(v.courseId)!.push(v);
     }
 
-    // ─── Determine accessible courses ───
+    // ─── Determine accessible courses (respecting scheduling & enrollment locks) ───
     const accessibleCourseIds: string[] = [];
     const accessibleCourseSet = new Set<string>();
     for (const c of allCourses) {
-      let allowed = false;
-      if (c.accessType === "FREE") allowed = true;
-      else if (isSubActive && subPlanId)
-        allowed = c.planAccess.some((pa) => pa.planId === subPlanId);
-      if (allowed) {
+      const isFree = c.accessType === "FREE" || (c.price ?? 0) <= 0;
+      const courseVideos = videosByCourse.get(c.id) || [];
+      const hasProgress = courseVideos.some((v) => progressMap.has(v.id));
+      const isEnrolled = purchasedSet.has(c.id) || (isFree && hasProgress);
+      const availability = evaluateCourseAvailability(c, { isEnrolled });
+      if (availability.canAccessContent) {
         accessibleCourseIds.push(c.id);
         accessibleCourseSet.add(c.id);
       }
@@ -263,7 +266,7 @@ export async function GET() {
         courseTitle: a.course.title,
         assignmentTitle: a.title,
         dueDate: a.dueDate,
-        unlocked: isSubActive && completed,
+        unlocked: completed,
         submitted: a.submissions.length > 0,
         coursePercent: stats.percent,
       });
@@ -335,9 +338,10 @@ export async function GET() {
 
     return NextResponse.json({
       welcomeName: firstName,
-      subscription,
       learning: {
         availableCourses,
+        totalCatalogCourses: allCourses.length,
+        purchasedCoursesCount: purchases.length,
         notStartedCourses,
         inProgressCourses,
         completedCourses,

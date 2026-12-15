@@ -148,19 +148,19 @@ export function DarkForestPerformanceChart({
   return (
     <Card
       className={cn(
-        "forest-analytics-panel overflow-hidden rounded-2xl border border-white/10 text-white shadow-[0_10px_30px_rgba(43,59,58,0.16)]",
+        "forest-analytics-panel overflow-hidden rounded-2xl border border-white/10 bg-[#384C4B] text-white shadow-[0_10px_30px_rgba(43,59,58,0.16)]",
         className
       )}
     >
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 p-5">
-        <div className="min-w-0">
-          <h3 className="font-heading text-base font-semibold text-white truncate">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-white/10 p-4 sm:p-5">
+        <div className="min-w-0 flex-1">
+          <h3 className="font-heading text-base font-semibold text-white">
             {title}
           </h3>
-          <p className="mt-0.5 text-xs text-[#B7C7C5] truncate">{subtitle}</p>
+          <p className="mt-0.5 text-xs text-[#B7C7C5] line-clamp-2">{subtitle}</p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           {/* Interactive Bar / Trend Area segmented switch */}
           <div
             className="inline-flex items-center rounded-full border border-white/15 bg-[#2B3B3A] p-0.5"
@@ -210,25 +210,28 @@ export function DarkForestPerformanceChart({
         </div>
       </div>
 
-      <div className="p-4 sm:p-5">
+      <div className="p-3 sm:p-5">
         <ResponsiveContainer width="100%" height={height}>
           {chartMode === "bar" ? (
-            <BarChart data={data} margin={{ top: 10, right: 8, left: -16, bottom: 0 }}>
+            <BarChart data={data} margin={{ top: 10, right: 12, left: -8, bottom: 8 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.10)" vertical={false} />
               <XAxis
                 dataKey={xKey}
-                tick={{ fontSize: 11, fill: "#B7C7C5" }}
+                tick={{ fontSize: 10, fill: "#B7C7C5" }}
                 tickLine={false}
                 axisLine={{ stroke: "rgba(255,255,255,0.14)" }}
-                interval={0}
-                angle={-14}
+                interval="preserveStartEnd"
+                minTickGap={12}
+                padding={{ left: 10, right: 10 }}
+                angle={-18}
                 textAnchor="end"
-                height={54}
+                height={56}
               />
               <YAxis
-                tick={{ fontSize: 11, fill: "#B7C7C5" }}
+                tick={{ fontSize: 10, fill: "#B7C7C5" }}
                 tickLine={false}
                 axisLine={false}
+                width={38}
                 allowDecimals={false}
                 domain={
                   yDomainMax === "auto"
@@ -253,7 +256,7 @@ export function DarkForestPerformanceChart({
               ))}
             </BarChart>
           ) : (
-            <AreaChart data={data} margin={{ top: 10, right: 8, left: -16, bottom: 0 }}>
+            <AreaChart data={data} margin={{ top: 10, right: 12, left: -8, bottom: 8 }}>
               <defs>
                 {activeSeries.map((s) => (
                   <linearGradient key={s.key} id={`grad-${s.key}`} x1="0" y1="0" x2="0" y2="1">
@@ -265,18 +268,21 @@ export function DarkForestPerformanceChart({
               <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.10)" vertical={false} />
               <XAxis
                 dataKey={xKey}
-                tick={{ fontSize: 11, fill: "#B7C7C5" }}
+                tick={{ fontSize: 10, fill: "#B7C7C5" }}
                 tickLine={false}
                 axisLine={{ stroke: "rgba(255,255,255,0.14)" }}
-                interval={0}
-                angle={-14}
+                interval="preserveStartEnd"
+                minTickGap={12}
+                padding={{ left: 10, right: 10 }}
+                angle={-18}
                 textAnchor="end"
-                height={54}
+                height={56}
               />
               <YAxis
-                tick={{ fontSize: 11, fill: "#B7C7C5" }}
+                tick={{ fontSize: 10, fill: "#B7C7C5" }}
                 tickLine={false}
                 axisLine={false}
+                width={38}
                 allowDecimals={false}
                 domain={
                   yDomainMax === "auto"
@@ -379,10 +385,10 @@ export function InteractiveDonutPanel({
 
   return (
     <Card className={cn("overflow-hidden rounded-2xl border-border bg-card shadow-sm", className)}>
-      <div className="flex items-center justify-between border-b border-border p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border p-4 sm:p-5">
         <div className="min-w-0">
-          <h3 className="font-heading text-base font-semibold text-foreground truncate">{title}</h3>
-          <p className="mt-0.5 text-xs text-muted-foreground truncate">{subtitle}</p>
+          <h3 className="font-heading text-base font-semibold text-foreground">{title}</h3>
+          <p className="mt-0.5 text-xs text-muted-foreground line-clamp-2">{subtitle}</p>
         </div>
       </div>
 
@@ -452,7 +458,7 @@ export function InteractiveDonutPanel({
         <div
           className={cn(
             "mt-3 grid gap-1.5 text-xs tabular-nums",
-            legendCols === 2 ? "grid-cols-2" : "grid-cols-1"
+            legendCols === 2 ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1"
           )}
         >
           {segments.map((item, idx) => {

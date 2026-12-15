@@ -7,7 +7,6 @@ import { StudentOverview } from "./student-overview";
 import { StudentMyCourses } from "./student-my-courses";
 import { StudentLearning } from "./student-learning";
 import { StudentAssignments } from "./student-assignments";
-import { StudentSubscription } from "./student-subscription";
 import { StudentCertificates } from "./student-certificates";
 import { StudentProfile } from "./student-profile";
 import { StudentUniversities } from "./student-universities";
@@ -15,26 +14,9 @@ import { StudentNotes } from "./student-notes";
 import { StudentBookmarks } from "./student-bookmarks";
 import { StudentDiscussions } from "./student-discussions";
 import { StudentNotifications } from "./student-notifications";
-import { ExpiredScreen } from "./expired-screen";
 import { MobileBottomNav } from "./mobile-bottom-nav";
-import { useApiFetch } from "@/hooks/use-api";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
-
-interface SubscriptionInfo {
-  subscriptionId: string;
-  planId: string;
-  planName: string;
-  planPrice: number;
-  planCurrency: string;
-  planDuration: number;
-  planDurationUnit: string;
-  startDate: string;
-  expiryDate: string;
-  status: "ACTIVE" | "EXPIRED";
-  remainingDays: number;
-  elapsedPercent: number;
-}
 
 export function StudentDashboard() {
   const segments = useAppStore((s) => s.segments);
@@ -43,15 +25,7 @@ export function StudentDashboard() {
 
   const section = segments[1] || "overview";
 
-  // For protected sections, fetch subscription and show expired screen if needed.
-  // Hook is called unconditionally to satisfy the rules-of-hooks (the early
-  // return for the "learn" route happens below).
-  const isProtected = ["overview", "courses", "assignments", "certificates"].includes(section);
-  const { data: subData } = useApiFetch<{ subscription: SubscriptionInfo | null }>(
-    isProtected ? "/api/student/subscription" : null
-  );
-
-  // /student/learn/:courseId → learning page (subscription-guarded)
+  // /student/learn/:courseId → learning page (per-course access guarded by API)
   if (section === "learn" && segments[2]) {
     return (
       <StudentLearning
@@ -61,17 +35,16 @@ export function StudentDashboard() {
     );
   }
 
-  if (isProtected && subData?.subscription && subData.subscription.status === "EXPIRED") {
-    return <ExpiredScreen />;
-  }
-
   let content: React.ReactNode;
   switch (section) {
     case "overview":
       content = <StudentOverview />;
       break;
     case "courses":
-      content = <StudentMyCourses />;
+      content = <StudentMyCourses mode="all" />;
+      break;
+    case "accessed":
+      content = <StudentMyCourses mode="accessed" />;
       break;
     case "universities":
       content = <StudentUniversities />;
@@ -90,9 +63,6 @@ export function StudentDashboard() {
       break;
     case "notifications":
       content = <StudentNotifications />;
-      break;
-    case "subscription":
-      content = <StudentSubscription />;
       break;
     case "certificates":
       content = <StudentCertificates />;
@@ -115,8 +85,8 @@ export function StudentDashboard() {
       <div
         data-open={sidebarOpen ? "true" : "false"}
         className={cn(
-          "portal-drawer fixed inset-y-0 left-0 z-50 w-64 transform transition-transform lg:translate-x-0",
-          sidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
+          "portal-drawer fixed inset-y-0 left-0 rtl:left-auto rtl:right-0 z-50 w-64 transform transition-transform lg:translate-x-0 rtl:lg:translate-x-0",
+          sidebarOpen ? "translate-x-0" : "-translate-x-full rtl:translate-x-full lg:translate-x-0 rtl:lg:translate-x-0"
         )}
       >
         <StudentSidebar onNavigate={() => setSidebarOpen(false)} />

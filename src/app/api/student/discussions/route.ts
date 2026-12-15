@@ -31,32 +31,25 @@ export async function GET(req: Request) {
       accessibleCourseIds = [courseId];
     } else {
       // Find all published courses, then filter to those the student can
-      // access. Free courses are always accessible; paid courses require an
-      // active subscription whose plan is in the course's planAccess list.
-      const allCourses = await db.course.findMany({
-        where: { isPublished: true },
-        select: {
-          id: true,
-          accessType: true,
-          planAccess: { select: { planId: true } },
-        },
-      });
-      const activeSub = await db.subscription.findFirst({
-        where: {
-          studentId: user.id,
-          status: "ACTIVE",
-          expiryDate: { gt: new Date() },
-        },
-        orderBy: { createdAt: "desc" },
-        select: { planId: true },
-      });
+      // access (FREE courses or courses purchased by the student).
+      const [allCourses, purchases] = await Promise.all([
+        db.course.findMany({
+          where: { isPublished: true },
+          select: {
+            id: true,
+            accessType: true,
+            price: true,
+          },
+        }),
+        db.coursePurchase.findMany({
+          where: { studentId: user.id },
+          select: { courseId: true },
+        }),
+      ]);
+      const purchasedSet = new Set(purchases.map((p) => p.courseId));
       for (const c of allCourses) {
-        if (c.accessType === "FREE") {
+        if (c.accessType === "FREE" || (c.price ?? 0) <= 0 || purchasedSet.has(c.id)) {
           accessibleCourseIds.push(c.id);
-        } else if (activeSub) {
-          if (c.planAccess.some((pa) => pa.planId === activeSub.planId)) {
-            accessibleCourseIds.push(c.id);
-          }
         }
       }
     }

@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { SafeImage } from "@/components/shared/safe-image";
 import {
   Dialog,
   DialogContent,
@@ -165,6 +166,11 @@ export function UniversityDiscussions() {
           icon={<MessageSquare className="h-5 w-5" />}
           title={t("common.error")}
           description={error}
+          action={
+            <Button variant="outline" onClick={() => refetch()}>
+              {t("common.retry")}
+            </Button>
+          }
         />
       ) : discussions.length === 0 ? (
         <EmptyState
@@ -183,7 +189,7 @@ export function UniversityDiscussions() {
               <div className="flex items-start gap-3">
                 <Avatar className="h-9 w-9 shrink-0">
                   {d.authorPhoto ? (
-                    <img src={d.authorPhoto} alt="" className="h-full w-full object-cover" />
+                    <SafeImage src={d.authorPhoto} alt="" className="h-full w-full object-cover" />
                   ) : null}
                   <AvatarFallback className="bg-soft-sage text-primary text-xs">
                     {d.authorName.split(" ").map((n) => n[0]).slice(0, 2).join("").toUpperCase()}
@@ -425,7 +431,7 @@ function DiscussionDetailDialog({
                 <div className="flex items-center gap-2 mb-2">
                   <Avatar className="h-8 w-8">
                     {discussion.authorPhoto && (
-                      <img src={discussion.authorPhoto} alt="" className="h-full w-full object-cover" />
+                      <SafeImage src={discussion.authorPhoto} alt="" className="h-full w-full object-cover" />
                     )}
                     <AvatarFallback className="bg-soft-sage text-primary text-xs">
                       {discussion.authorName.split(" ").map((n) => n[0]).slice(0, 2).join("").toUpperCase()}
@@ -457,7 +463,7 @@ function DiscussionDetailDialog({
                       <div className="flex items-center gap-2 mb-2">
                         <Avatar className="h-7 w-7">
                           {r.authorPhoto && (
-                            <img src={r.authorPhoto} alt="" className="h-full w-full object-cover" />
+                            <SafeImage src={r.authorPhoto} alt="" className="h-full w-full object-cover" />
                           )}
                           <AvatarFallback className={`text-xs ${
                             r.isInstructor ? "bg-primary text-primary-foreground" : "bg-soft-sage text-primary"

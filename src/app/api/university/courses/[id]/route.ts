@@ -53,9 +53,7 @@ export async function GET(
           include: { _count: { select: { submissions: true } } },
         },
         certificateTemplate: true,
-        planAccess: {
-          include: { plan: { select: { id: true, name: true } } },
-        },
+        _count: { select: { purchases: true } },
       },
     });
     if (!course || course.universityId !== user.universityId) {
@@ -71,6 +69,9 @@ export async function GET(
         category: course.category,
         level: course.level,
         accessType: course.accessType,
+        price: course.accessType === "FREE" ? 0 : course.price ?? 0,
+        currency: course.currency || "OMR",
+        purchasesCount: course._count?.purchases ?? 0,
         isPublished: course.isPublished,
         startDate: course.startDate,
         endDate: course.endDate,
@@ -134,11 +135,6 @@ export async function GET(
               layout: course.certificateTemplate.layout,
             }
           : null,
-        planAccess: course.planAccess.map((p) => ({
-          id: p.id,
-          planId: p.planId,
-          planName: p.plan.name,
-        })),
       },
     });
   } catch (e) {
@@ -170,8 +166,9 @@ export async function PUT(
       category,
       level,
       accessType,
+      price,
+      currency,
       isPublished,
-      planIds,
       startDate,
       endDate,
       availabilityMode,
@@ -183,8 +180,9 @@ export async function PUT(
       category?: string | null;
       level?: "BEGINNER" | "INTERMEDIATE" | "ADVANCED";
       accessType?: "FREE" | "PAID";
+      price?: number | string;
+      currency?: string;
       isPublished?: boolean;
-      planIds?: string[];
       startDate?: string | null;
       endDate?: string | null;
       availabilityMode?: "ALWAYS" | "SCHEDULED" | "LIMITED";
@@ -202,6 +200,26 @@ export async function PUT(
         : accessType === "FREE"
         ? "FREE"
         : existing.accessType;
+
+    let finalPrice: number | undefined;
+    if (accessType !== undefined || price !== undefined) {
+      if (aType === "FREE") {
+        finalPrice = 0;
+      } else {
+        const candidate = price !== undefined ? Number(price) : Number(existing.price ?? 0);
+        if (!Number.isFinite(candidate) || candidate <= 0) {
+          return errorResponse("Paid courses must have a price greater than 0", 400);
+        }
+        finalPrice = Math.round(candidate * 100) / 100;
+      }
+    }
+
+    const finalCurrency =
+      currency !== undefined
+        ? typeof currency === "string" && currency.trim()
+          ? currency.trim().toUpperCase().slice(0, 8)
+          : "OMR"
+        : undefined;
 
     const validLevel =
       level === "INTERMEDIATE" || level === "ADVANCED" || level === "BEGINNER"
@@ -236,10 +254,6 @@ export async function PUT(
       return errorResponse("End date must be after start date", 400);
     }
 
-    if (aType === "PAID" && planIds && planIds.length === 0) {
-      return errorResponse("Paid courses must specify at least one plan", 400);
-    }
-
     await db.course.update({
       where: { id },
       data: {
@@ -251,6 +265,8 @@ export async function PUT(
         ...(category !== undefined ? { category: category?.trim() || null } : {}),
         ...(level !== undefined ? { level: validLevel } : {}),
         ...(accessType !== undefined ? { accessType: aType } : {}),
+        ...(finalPrice !== undefined ? { price: finalPrice } : {}),
+        ...(finalCurrency !== undefined ? { currency: finalCurrency } : {}),
         ...(isPublished !== undefined ? { isPublished: !!isPublished } : {}),
         ...(availabilityMode !== undefined ? { availabilityMode: validMode } : {}),
         ...(startDateParsed !== undefined ? { startDate: startDateParsed } : {}),
@@ -259,34 +275,11 @@ export async function PUT(
       },
     });
 
-    if (planIds !== undefined) {
-      if (aType === "FREE") {
-        await db.coursePlanAccess.deleteMany({ where: { courseId: id } });
-      } else {
-        if (planIds.length > 0) {
-          const found = await db.subscriptionPlan.findMany({
-            where: { id: { in: planIds } },
-            select: { id: true },
-          });
-          if (found.length !== planIds.length) {
-            return errorResponse("One or more plans not found", 400);
-          }
-        }
-        await db.coursePlanAccess.deleteMany({ where: { courseId: id } });
-        if (planIds.length > 0) {
-          await db.coursePlanAccess.createMany({
-            data: planIds.map((pid) => ({ courseId: id, planId: pid })),
-          });
-        }
-      }
-    }
-
     return NextResponse.json({ ok: true });
   } catch (e: any) {
     const authErr = await handleAuthError(e);
     if (authErr) return authErr;
     console.error("[university/courses PUT]", e);
-    // Return the specific error message for debugging
     const errMsg = e?.message || "Failed to update course";
     return errorResponse(errMsg, 500);
   }

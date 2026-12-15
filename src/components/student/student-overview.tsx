@@ -12,36 +12,23 @@ import { CourseThumbnail } from "@/components/shared/course-thumbnail";
 import { useApiFetch } from "@/hooks/use-api";
 import {
   BookOpen, PlayCircle, ClipboardList, Award, TrendingUp, ArrowRight,
-  CalendarDays, CheckCircle2, Lock, Clock, GraduationCap, CreditCard,
+  CalendarDays, CheckCircle2, Lock, Clock, GraduationCap,
   History, Video, FileText, XCircle, AlertTriangle, ArrowUpRight,
-  Timer, RefreshCw, BarChart3,
+  RefreshCw, FolderCheck,
 } from "lucide-react";
-import { formatDate, formatDateTime, formatPrice } from "@/types";
+import { formatDate, formatDateTime } from "@/types";
 import { useI18n } from "@/lib/i18n/store";
 import {
   DarkForestPerformanceChart,
   InteractiveDonutPanel,
 } from "@/components/shared/interactive-charts";
 
-interface SubscriptionInfo {
-  planId: string;
-  planName: string;
-  planPrice: number;
-  planCurrency: string;
-  planDuration: number;
-  planDurationUnit: string;
-  startDate: string;
-  expiryDate: string;
-  status: "ACTIVE" | "EXPIRED";
-  remainingDays: number;
-  elapsedPercent: number;
-}
-
 interface OverviewData {
   welcomeName: string;
-  subscription: SubscriptionInfo | null;
   learning: {
     availableCourses: number;
+    totalCatalogCourses?: number;
+    purchasedCoursesCount?: number;
     notStartedCourses?: number;
     inProgressCourses: number;
     completedCourses: number;
@@ -210,14 +197,14 @@ export function StudentOverview() {
       {/* Header */}
       <Card className="hero-gradient relative overflow-hidden border-white/10 rounded-2xl shadow-[0_8px_24px_rgba(43,59,58,0.14)]">
         <div
-          className="pointer-events-none absolute -right-20 -top-20 h-72 w-72 rounded-full opacity-55"
+          className="pointer-events-none absolute -end-20 -top-20 h-72 w-72 rounded-full opacity-55"
           style={{ background: "radial-gradient(circle, rgba(212,156,47,0.32), transparent 70%)" }}
         />
         <div
-          className="pointer-events-none absolute -right-10 bottom-0 h-40 w-40 rounded-full opacity-40"
+          className="pointer-events-none absolute -end-10 bottom-0 h-40 w-40 rounded-full opacity-40"
           style={{ background: "radial-gradient(circle, rgba(92,194,152,0.22), transparent 70%)" }}
         />
-        <CardContent className="relative p-6 md:p-8 flex flex-col md:flex-row md:items-center justify-between gap-6">
+        <CardContent className="relative p-5 sm:p-6 md:p-8 flex flex-col md:flex-row md:items-center justify-between gap-5 md:gap-6">
           <div className="text-white">
             <div className="inline-flex items-center gap-2 rounded-full border border-[#D49C2F]/35 bg-[#2B3B3A]/80 px-3 py-1 text-xs font-medium text-[#E5B349] backdrop-blur-sm mb-3">
               <CalendarDays className="h-3.5 w-3.5" />
@@ -231,102 +218,34 @@ export function StudentOverview() {
                 ? `${data.learning.inProgressCourses} ${t("dashboard.inProgressCourses")}.`
                 : data.learning.availableCourses > 0
                   ? t("student.startCourseToSeeList")
-                  : t("student.subscribeToAccess")}
+                  : t("courses.browseCatalogDesc")}
             </p>
           </div>
-          <Button
-            size="lg"
-            onClick={() => navigate(["student", "courses"])}
-            className="gap-2 self-start md:self-center bg-[#D49C2F] text-[#1C2827] font-semibold hover:bg-[#C48D23] shadow-md rounded-full px-6"
-          >
-            <BookOpen className="h-4 w-4" /> {t("student.browseCoursesShort")}
-          </Button>
+          <div className="flex flex-wrap gap-2.5 self-start md:self-center">
+            <Button
+              size="lg"
+              onClick={() => navigate(["student", "accessed"])}
+              className="gap-2 bg-[#D49C2F] text-[#1C2827] font-semibold hover:bg-[#C48D23] shadow-md rounded-full px-6"
+            >
+              <FolderCheck className="h-4 w-4" /> {t("nav.accessedCourses")}
+            </Button>
+            <Button
+              size="lg"
+              variant="outline"
+              onClick={() => navigate(["student", "courses"])}
+              className="gap-2 border-white/25 bg-white/10 text-white hover:bg-white/20 rounded-full px-5"
+            >
+              <BookOpen className="h-4 w-4" /> {t("nav.allCourses")}
+            </Button>
+          </div>
         </CardContent>
       </Card>
-
-      {/* Subscription status */}
-      {data.subscription ? (
-        <Card className="shadow-premium overflow-hidden border-border transition-all duration-200 hover:shadow-md">
-          <CardHeader className="flex flex-row items-start justify-between gap-4 space-y-0">
-            <div>
-              <CardTitle className="text-base flex items-center gap-2">
-                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                  <CreditCard className="h-4 w-4" />
-                </span>
-                {t("student.subscriptionStatus")}
-              </CardTitle>
-              <CardDescription className="mt-1.5">
-                {data.subscription.planName} · {formatPrice(data.subscription.planPrice, data.subscription.planCurrency)}
-              </CardDescription>
-            </div>
-            <Badge
-              className={
-                data.subscription.status === "ACTIVE"
-                  ? "bg-success/15 text-success border-transparent"
-                  : "bg-destructive/10 text-destructive border-transparent"
-              }
-            >
-              {data.subscription.status === "ACTIVE" ? t("common.active") : t("common.expired")}
-            </Badge>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm tabular-nums">
-              <span className="flex items-center gap-1.5 text-muted-foreground">
-                <Clock className="h-3.5 w-3.5 text-primary" />
-                {t("student.started")} {formatDate(data.subscription.startDate)}
-              </span>
-              <span className="flex items-center gap-1.5 text-muted-foreground">
-                <CalendarDays className="h-3.5 w-3.5 text-primary" />
-                {t("student.expires")} {formatDate(data.subscription.expiryDate)}
-              </span>
-              <span className="flex items-center gap-1.5 font-semibold text-foreground">
-                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary/10 text-primary">
-                  <Timer className="h-3.5 w-3.5" />
-                </span>
-                {data.subscription.remainingDays} {t("subscription.daysLeft")}
-              </span>
-            </div>
-            <div>
-              <div className="flex justify-between text-xs text-muted-foreground mb-1.5 tabular-nums">
-                <span>{t("student.planUsage")}</span>
-                <span className="font-medium text-foreground">{Math.round(data.subscription.elapsedPercent)}%</span>
-              </div>
-              <Progress
-                value={data.subscription.elapsedPercent}
-                className="h-2 bg-muted [&_[data-slot=progress-indicator]]:bg-primary"
-              />
-            </div>
-            <Button variant="outline" size="sm" onClick={() => navigate(["student", "subscription"])} className="mt-1">
-              {t("student.manageSubscription")}
-            </Button>
-          </CardContent>
-        </Card>
-      ) : (
-        <Card className="border-primary/25 bg-gradient-to-br from-secondary to-card shadow-sm">
-          <CardContent className="p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div className="flex items-start gap-3">
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary shrink-0 ring-1 ring-primary/20">
-                <GraduationCap className="h-5 w-5" />
-              </div>
-              <div>
-                <p className="font-heading font-semibold text-foreground">{t("student.unlockPremiumCourses")}</p>
-                <p className="text-sm text-muted-foreground mt-0.5">
-                  {t("student.subscribeToAccess")}
-                </p>
-              </div>
-            </div>
-            <Button onClick={() => navigate(["student", "subscription"])} className="gap-2 shadow-sm">
-              {t("student.viewPlans")} <ArrowRight className="h-4 w-4 rtl-mirror" />
-            </Button>
-          </CardContent>
-        </Card>
-      )}
 
       {/* Summary stat cards */}
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4 stagger-children">
         <StatCard
           icon={<BookOpen className="h-5 w-5" />}
-          label={t("student.availableCourses")}
+          label={t("nav.accessedCourses")}
           value={data.learning.availableCourses}
           tint="primary"
         />
@@ -438,16 +357,16 @@ export function StudentOverview() {
 
       {/* Continue Learning */}
       <Card className="shadow-sm transition-all duration-200 hover:shadow-md">
-        <CardHeader className="flex flex-row items-center justify-between space-y-0">
-          <div>
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0">
+          <div className="min-w-0">
             <CardTitle className="text-base flex items-center gap-2">
-              <PlayCircle className="h-4 w-4 text-primary" />
+              <PlayCircle className="h-4 w-4 text-primary shrink-0" />
               {t("dashboard.continueLearning")}
             </CardTitle>
             <CardDescription className="mt-1">{t("student.pickUpWhereLeftOff")}</CardDescription>
           </div>
           {data.continueLearning.length > 0 && (
-            <Button variant="ghost" size="sm" onClick={() => navigate(["student", "courses"])} className="gap-1 text-primary hover:bg-primary/10 hover:text-primary">
+            <Button variant="ghost" size="sm" onClick={() => navigate(["student", "courses"])} className="gap-1 text-primary hover:bg-primary/10 hover:text-primary shrink-0">
               {t("common.viewAll")} <ArrowRight className="h-4 w-4 rtl-mirror" />
             </Button>
           )}
@@ -512,15 +431,15 @@ export function StudentOverview() {
       {/* Upcoming Assignments + Recent Certificates */}
       <div className="grid gap-4 lg:grid-cols-2">
         <Card className="shadow-sm transition-all duration-200 hover:shadow-md">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0">
-            <div>
+          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0">
+            <div className="min-w-0">
               <CardTitle className="text-base flex items-center gap-2">
-                <ClipboardList className="h-4 w-4 text-primary" />
+                <ClipboardList className="h-4 w-4 text-primary shrink-0" />
                 {t("student.upcomingAssignments")}
               </CardTitle>
               <CardDescription className="mt-1">{t("student.submitAfterCompletion")}</CardDescription>
             </div>
-            <Button variant="ghost" size="sm" onClick={() => navigate(["student", "assignments"])} className="gap-1 text-primary hover:bg-primary/10 hover:text-primary">
+            <Button variant="ghost" size="sm" onClick={() => navigate(["student", "assignments"])} className="gap-1 text-primary hover:bg-primary/10 hover:text-primary shrink-0">
               {t("common.viewAll")} <ArrowRight className="h-4 w-4 rtl-mirror" />
             </Button>
           </CardHeader>
@@ -571,15 +490,15 @@ export function StudentOverview() {
         </Card>
 
         <Card className="shadow-sm transition-all duration-200 hover:shadow-md">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0">
-            <div>
+          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0">
+            <div className="min-w-0">
               <CardTitle className="text-base flex items-center gap-2">
-                <Award className="h-4 w-4 text-primary" />
+                <Award className="h-4 w-4 text-primary shrink-0" />
                 {t("dashboard.recentCertificates")}
               </CardTitle>
               <CardDescription className="mt-1">{t("student.yourAchievements")}</CardDescription>
             </div>
-            <Button variant="ghost" size="sm" onClick={() => navigate(["student", "certificates"])} className="gap-1 text-primary hover:bg-primary/10 hover:text-primary">
+            <Button variant="ghost" size="sm" onClick={() => navigate(["student", "certificates"])} className="gap-1 text-primary hover:bg-primary/10 hover:text-primary shrink-0">
               {t("common.viewAll")} <ArrowRight className="h-4 w-4 rtl-mirror" />
             </Button>
           </CardHeader>
@@ -627,10 +546,10 @@ export function StudentOverview() {
       {/* Upcoming Activities */}
       {data.upcomingActivities && data.upcomingActivities.length > 0 && (
         <Card className="shadow-sm transition-all duration-200 hover:shadow-md">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0">
-            <div>
+          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0">
+            <div className="min-w-0">
               <CardTitle className="text-base flex items-center gap-2">
-                <CalendarDays className="h-4 w-4 text-primary" />
+                <CalendarDays className="h-4 w-4 text-primary shrink-0" />
                 {t("dashboard.upcomingActivities")}
               </CardTitle>
               <CardDescription className="mt-1">
@@ -641,7 +560,7 @@ export function StudentOverview() {
               variant="ghost"
               size="sm"
               onClick={() => navigate(["student", "assignments"])}
-              className="gap-1 text-primary hover:bg-primary/10 hover:text-primary"
+              className="gap-1 text-primary hover:bg-primary/10 hover:text-primary shrink-0"
             >
               {t("common.viewAll")} <ArrowRight className="h-4 w-4 rtl-mirror" />
             </Button>
@@ -720,19 +639,19 @@ function SummaryTile({
   secondary: string;
 }) {
   return (
-    <Card className="border-border bg-card p-3.5 shadow-sm">
-      <div className="flex items-center gap-3 min-w-0">
-        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-secondary text-primary shrink-0">
+    <Card className="h-full border-border bg-card p-3.5 shadow-sm">
+      <div className="flex items-start gap-2.5 sm:gap-3 min-w-0">
+        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-secondary text-primary shrink-0 mt-0.5">
           {icon}
         </div>
-        <div className="min-w-0">
-          <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground truncate">
+        <div className="min-w-0 flex-1">
+          <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground line-clamp-2 leading-snug">
             {label}
           </p>
-          <p className="font-heading text-sm font-semibold text-foreground tabular-nums truncate">
+          <p className="font-heading text-sm font-semibold text-foreground tabular-nums mt-0.5 leading-snug break-words">
             {primary}
           </p>
-          <p className="text-[11px] text-muted-foreground tabular-nums truncate">{secondary}</p>
+          <p className="text-[11px] text-muted-foreground tabular-nums line-clamp-2 leading-snug">{secondary}</p>
         </div>
       </div>
     </Card>
@@ -785,7 +704,7 @@ function UpcomingActivityCard({
   return (
     <button
       onClick={onClick}
-      className="group relative text-start rounded-xl border border-border bg-card p-4 shadow-sm hover:shadow-md hover:border-primary/40 hover:-translate-y-0.5 transition-all duration-200"
+      className="group relative w-full text-start rounded-xl border border-border bg-card p-4 shadow-sm hover:shadow-md hover:border-primary/40 hover:-translate-y-0.5 transition-all duration-200"
     >
       <div className="flex items-start gap-3">
         <div
@@ -938,14 +857,14 @@ function StatCard({
     warning: "bg-warning/15 text-warning ring-warning/20",
   };
   return (
-    <Card className="card-glow p-4 sm:p-5 transition-all duration-200 hover:shadow-md hover:-translate-y-0.5 overflow-hidden">
-      <div className="flex items-center gap-3 min-w-0">
+    <Card className="h-full card-glow p-4 sm:p-5 transition-all duration-200 hover:shadow-md hover:-translate-y-0.5 overflow-hidden">
+      <div className="flex items-start gap-3 min-w-0">
         <div className={`flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-xl icon-gradient ring-1 ${tintClasses[tint]} shrink-0`}>
           {icon}
         </div>
-        <div className="min-w-0">
-          <p className="animate-count font-heading text-xl sm:text-2xl font-bold text-foreground leading-none truncate tabular-nums">{value}</p>
-          <p className="text-xs text-muted-foreground mt-1.5 truncate">{label}</p>
+        <div className="min-w-0 flex-1">
+          <p className="animate-count font-heading text-xl sm:text-2xl font-bold text-foreground leading-none tabular-nums">{value}</p>
+          <p className="text-xs text-muted-foreground mt-1.5 line-clamp-2 leading-snug">{label}</p>
         </div>
       </div>
     </Card>

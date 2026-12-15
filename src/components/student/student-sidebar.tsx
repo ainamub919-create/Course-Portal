@@ -6,7 +6,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 import {
-  LayoutDashboard, BookOpen, PlayCircle, ClipboardList, CreditCard,
+  LayoutDashboard, BookOpen, PlayCircle, ClipboardList, FolderCheck,
   Award, User, LogOut, GraduationCap, Building2,
   StickyNote, Bookmark, MessagesSquare, Bell,
 } from "lucide-react";
@@ -17,13 +17,13 @@ import { useI18n } from "@/lib/i18n/store";
 const NAV = [
   { labelKey: "nav.dashboard", icon: LayoutDashboard, segments: ["student", "overview"] },
   { labelKey: "nav.exploreUniversities", icon: Building2, segments: ["student", "universities"] },
-  { labelKey: "nav.exploreCourses", icon: BookOpen, segments: ["student", "courses"] },
+  { labelKey: "nav.allCourses", icon: BookOpen, segments: ["student", "courses"] },
+  { labelKey: "nav.accessedCourses", icon: FolderCheck, segments: ["student", "accessed"] },
   { labelKey: "nav.myAssignments", icon: ClipboardList, segments: ["student", "assignments"] },
   { labelKey: "nav.myNotes", icon: StickyNote, segments: ["student", "notes"] },
   { labelKey: "nav.myBookmarks", icon: Bookmark, segments: ["student", "bookmarks"] },
   { labelKey: "nav.discussions", icon: MessagesSquare, segments: ["student", "discussions"] },
   { labelKey: "nav.notifications", icon: Bell, segments: ["student", "notifications"] },
-  { labelKey: "nav.mySubscription", icon: CreditCard, segments: ["student", "subscription"] },
   { labelKey: "nav.myCertificates", icon: Award, segments: ["student", "certificates"] },
   { labelKey: "nav.myProfile", icon: User, segments: ["student", "profile"] },
 ];

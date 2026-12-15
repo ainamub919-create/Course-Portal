@@ -187,69 +187,6 @@ export async function requireAdminOrUniversity(): Promise<CurrentUser> {
   return user;
 }
 
-export interface StudentSubscriptionInfo {
-  subscriptionId: string;
-  planId: string;
-  planName: string;
-  planPrice: number;
-  planCurrency: string;
-  planDuration: number;
-  planDurationUnit: string;
-  startDate: Date;
-  expiryDate: Date;
-  status: "ACTIVE" | "EXPIRED";
-  remainingDays: number;
-  elapsedPercent: number;
-}
-
-export async function getStudentSubscription(
-  studentId: string
-): Promise<StudentSubscriptionInfo | null> {
-  // Get most recent subscription (active or expired)
-  const sub = await db.subscription.findFirst({
-    where: { studentId },
-    orderBy: { createdAt: "desc" },
-  });
-  if (!sub) return null;
-
-  // Update status if expired
-  const now = new Date();
-  let status: "ACTIVE" | "EXPIRED" =
-    sub.status === "ACTIVE" && now < sub.expiryDate ? "ACTIVE" : "EXPIRED";
-  if (sub.status !== status) {
-    await db.subscription.update({
-      where: { id: sub.id },
-      data: { status },
-    });
-  }
-
-  const remainingMs = sub.expiryDate.getTime() - now.getTime();
-  const remainingDays = Math.max(0, Math.ceil(remainingMs / (1000 * 60 * 60 * 24)));
-  const totalMs = sub.expiryDate.getTime() - sub.startDate.getTime();
-  const elapsedMs = now.getTime() - sub.startDate.getTime();
-  const elapsedPercent = Math.min(100, Math.max(0, (elapsedMs / totalMs) * 100));
-
-  return {
-    subscriptionId: sub.id,
-    planId: sub.planId,
-    planName: sub.planName,
-    planPrice: sub.planPrice,
-    planCurrency: sub.planCurrency,
-    planDuration: sub.planDuration,
-    planDurationUnit: sub.planDurationUnit,
-    startDate: sub.startDate,
-    expiryDate: sub.expiryDate,
-    status,
-    remainingDays,
-    elapsedPercent,
-  };
-}
-
-export async function isSubscriptionActive(studentId: string): Promise<boolean> {
-  const sub = await getStudentSubscription(studentId);
-  return sub?.status === "ACTIVE";
-}
-
 export interface ApiError {
   error: string;
   code?: string;
@@ -263,9 +200,9 @@ export async function handleAuthError(e: unknown) {
   if (e instanceof Error) {
     if (e.message === "ADMIN_ONLY") return errorResponse("Admin access required", 403, "ADMIN_ONLY");
     if (e.message === "STUDENT_ONLY") return errorResponse("Student access required", 403, "STUDENT_ONLY");
-    if (e.message === "UNIVERSITY_ONLY") return errorResponse("University access required", 403, "UNIVERSITY_ONLY");
+    if (e.message === "UNIVERSITY_ONLY") return errorResponse("Institute access required", 403, "UNIVERSITY_ONLY");
     if (e.message === "INSTRUCTOR_ONLY") return errorResponse("Instructor access required", 403, "INSTRUCTOR_ONLY");
-    if (e.message === "ADMIN_OR_UNIVERSITY_ONLY") return errorResponse("Admin or university access required", 403, "ADMIN_OR_UNIVERSITY_ONLY");
+    if (e.message === "ADMIN_OR_UNIVERSITY_ONLY") return errorResponse("Admin or institute access required", 403, "ADMIN_OR_UNIVERSITY_ONLY");
     if (e.message === "COURSE_NOT_FOUND") return errorResponse("Course not found", 404, "COURSE_NOT_FOUND");
     if (e.message === "COURSE_ACCESS_DENIED") return errorResponse("You are not assigned to this course", 403, "COURSE_ACCESS_DENIED");
   }

@@ -137,7 +137,7 @@ export async function POST(req: Request) {
         select: { universityId: true },
       });
       if (!course || course.universityId !== universityId) {
-        return errorResponse("Course not found in your university", 404);
+        return errorResponse("Course not found in your institute", 404);
       }
     }
 

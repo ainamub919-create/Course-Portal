@@ -24,18 +24,21 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { EmptyState } from "@/components/shared/empty-state";
+import { SafeImage } from "@/components/shared/safe-image";
 import { TopicsTable } from "@/components/shared/topics-table";
 import { useApiFetch, apiPost, apiUpload, authFetch } from "@/hooks/use-api";
 import { useAppStore } from "@/stores/app-store";
 import { useI18n } from "@/lib/i18n/store";
 import { toast } from "@/hooks/use-toast";
-import { formatDate, formatDateTime, type SubscriptionPlanPublic } from "@/types";
+import { formatDate, formatDateTime, formatPrice } from "@/types";
 import { toDownloadUrl, isLocalUploadUrl } from "@/lib/upload-url";
 import {
   ArrowLeft, Plus, Pencil, Trash2, Video as VideoIcon,
   FileText, ClipboardList, Award, Settings, BookOpen, Upload, Eye, EyeOff,
   ExternalLink, Download, Save, Info,
 } from "lucide-react";
+
+const PRESET_PRICES = [10, 25, 50, 100];
 
 interface CourseDetail {
   id: string;
@@ -44,6 +47,8 @@ interface CourseDetail {
   thumbnail: string | null;
   category: string | null;
   accessType: "FREE" | "PAID";
+  price: number;
+  currency: string;
   isPublished: boolean;
   createdAt: string;
   updatedAt: string;
@@ -51,7 +56,6 @@ interface CourseDetail {
   materials: MaterialRow[];
   assignments: AssignmentRow[];
   certificateTemplate: CertTemplate | null;
-  planAccess: { id: string; planId: string; planName: string }[];
 }
 
 interface TopicRow {
@@ -107,8 +111,6 @@ interface CertTemplate {
   layout: "CLASSIC" | "MODERN" | "MINIMAL";
 }
 
-interface PlansResponse { plans: SubscriptionPlanPublic[] }
-
 export function AdminCourseEditor({ courseId, onBack }: { courseId: string; onBack: () => void }) {
   const { t } = useI18n();
   const query = useAppStore((s) => s.query);
@@ -125,7 +127,6 @@ export function AdminCourseEditor({ courseId, onBack }: { courseId: string; onBa
   const { data, loading, error, refetch } = useApiFetch<{ course: CourseDetail }>(
     `/api/admin/courses/${courseId}`
   );
-  const { data: plansData } = useApiFetch<PlansResponse>("/api/public/plans");
 
   const course = data?.course;
 
@@ -153,7 +154,9 @@ export function AdminCourseEditor({ courseId, onBack }: { courseId: string; onBa
                   {course?.accessType === "FREE" ? (
                     <Badge className="bg-success/15 text-success">{t("common.free")}</Badge>
                   ) : (
-                    <Badge className="bg-primary text-primary-foreground">{t("common.paid")}</Badge>
+                    <Badge className="bg-primary text-primary-foreground">
+                      {formatPrice(course?.price ?? 0, course?.currency || "OMR")}
+                    </Badge>
                   )}
                   {course?.isPublished ? (
                     <Badge className="bg-success/15 text-success gap-1">{t("common.published")}</Badge>
@@ -182,7 +185,12 @@ export function AdminCourseEditor({ courseId, onBack }: { courseId: string; onBa
           icon={<BookOpen className="h-5 w-5" />}
           title={t("common.error")}
           description={error}
-          action={<Button variant="outline" onClick={onBack}>{t("common.back")}</Button>}
+          action={
+            <div className="flex items-center gap-2">
+              <Button variant="outline" onClick={onBack}>{t("common.back")}</Button>
+              <Button variant="outline" onClick={() => refetch()}>{t("common.retry")}</Button>
+            </div>
+          }
         />
       ) : loading || !course ? (
         <Skeleton className="h-96 w-full" />
@@ -213,7 +221,6 @@ export function AdminCourseEditor({ courseId, onBack }: { courseId: string; onBa
           <TabsContent value="settings" className="mt-4">
             <SettingsTab
               course={course}
-              plans={plansData?.plans || []}
               onRefresh={refetch}
               onDeleted={() => navigate(["admin", "courses"])}
             />
@@ -288,11 +295,12 @@ function TopicsTab({ course, onRefresh }: { course: CourseDetail; onRefresh: () 
                       {topic.videos.map((v, vi) => (
                         <li key={v.id} className="flex items-center gap-3 rounded-lg border border-border p-2 hover:bg-muted/40 transition-colors">
                           <div className="flex h-9 w-14 items-center justify-center rounded bg-muted overflow-hidden shrink-0 ring-1 ring-border">
-                            {v.thumbnail ? (
-                              <img src={v.thumbnail} alt="" className="h-full w-full object-cover" />
-                            ) : (
-                              <VideoIcon className="h-3.5 w-3.5 text-muted-foreground" />
-                            )}
+                            <SafeImage
+                              src={v.thumbnail}
+                              alt=""
+                              className="h-full w-full object-cover"
+                              fallback={<VideoIcon className="h-3.5 w-3.5 text-muted-foreground" />}
+                            />
                           </div>
                           <div className="min-w-0 flex-1">
                             <p className="text-sm font-medium text-foreground truncate">
@@ -1385,10 +1393,9 @@ function CertificatePreview({
 
 // ============= SETTINGS TAB =============
 function SettingsTab({
-  course, plans, onRefresh, onDeleted,
+  course, onRefresh, onDeleted,
 }: {
   course: CourseDetail;
-  plans: SubscriptionPlanPublic[];
   onRefresh: () => void;
   onDeleted: () => void;
 }) {
@@ -1398,8 +1405,11 @@ function SettingsTab({
   const [description, setDescription] = useState(course.description || "");
   const [category, setCategory] = useState(course.category || "");
   const [accessType, setAccessType] = useState<"FREE" | "PAID">(course.accessType);
+  const [price, setPrice] = useState(
+    course.accessType === "PAID" && course.price > 0 ? String(course.price) : ""
+  );
+  const [currency] = useState(course.currency || "OMR");
   const [isPublished, setIsPublished] = useState(course.isPublished);
-  const [planIds, setPlanIds] = useState<string[]>(course.planAccess.map((p) => p.planId));
   const [saving, setSaving] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
 
@@ -1408,25 +1418,25 @@ function SettingsTab({
     setDescription(course.description || "");
     setCategory(course.category || "");
     setAccessType(course.accessType);
+    setPrice(course.accessType === "PAID" && course.price > 0 ? String(course.price) : "");
     setIsPublished(course.isPublished);
-    setPlanIds(course.planAccess.map((p) => p.planId));
   }, [course]);
-
-  function togglePlan(id: string) {
-    setPlanIds((cur) =>
-      cur.includes(id) ? cur.filter((p) => p !== id) : [...cur, id]
-    );
-  }
 
   async function save() {
     if (!title.trim()) {
       toast({ title: t("common.title") + " " + t("common.required"), variant: "destructive" });
       return;
     }
-    if (accessType === "PAID" && planIds.length === 0) {
-      toast({ title: t("courses.requiredPlans"), variant: "destructive" });
+    const parsedPrice = Number(price);
+    if (accessType === "PAID" && (!Number.isFinite(parsedPrice) || parsedPrice <= 0)) {
+      toast({
+        title: "Valid price required",
+        description: "Select a preset price or enter a custom price greater than 0.",
+        variant: "destructive",
+      });
       return;
     }
+    const finalPrice = accessType === "FREE" ? 0 : Math.round(parsedPrice * 100) / 100;
     setSaving(true);
     try {
       await apiPost(`/api/admin/courses/${course.id}`, {
@@ -1434,8 +1444,9 @@ function SettingsTab({
         description: description.trim() || null,
         category: category.trim() || null,
         accessType,
+        price: finalPrice,
+        currency,
         isPublished,
-        planIds,
       }, { method: "PUT" });
       toast({ title: t("common.success") });
       onRefresh();
@@ -1475,7 +1486,15 @@ function SettingsTab({
             </div>
             <div className="space-y-1.5">
               <Label className="text-xs font-medium text-muted-foreground">{t("courses.accessType")}</Label>
-              <Select value={accessType} onValueChange={(v) => setAccessType(v as "FREE" | "PAID")}>
+              <Select
+                value={accessType}
+                onValueChange={(v) => {
+                  const next = v as "FREE" | "PAID";
+                  setAccessType(next);
+                  if (next === "FREE") setPrice("0");
+                  else if (!price || Number(price) <= 0) setPrice("25");
+                }}
+              >
                 <SelectTrigger className="w-full h-9 rounded-lg">
                   <SelectValue />
                 </SelectTrigger>
@@ -1488,23 +1507,38 @@ function SettingsTab({
           </div>
 
           {accessType === "PAID" && (
-            <div className="space-y-2 rounded-lg border border-border p-3 bg-muted/30">
-              <Label className="text-[11px] uppercase tracking-wider text-muted-foreground">{t("courses.requiredPlans")}</Label>
-              {plans.length === 0 ? (
-                <p className="text-xs text-destructive">{t("common.subscriptionPlans")}</p>
-              ) : (
-                <div className="space-y-2 max-h-32 overflow-y-auto scrollbar-thin">
-                  {plans.map((p) => (
-                    <label key={p.id} className="flex items-center gap-2 cursor-pointer rounded-md p-1.5 transition-colors hover:bg-background">
-                      <Checkbox
-                        checked={planIds.includes(p.id)}
-                        onCheckedChange={() => togglePlan(p.id)}
-                      />
-                      <span className="text-sm text-foreground">{p.name}</span>
-                    </label>
-                  ))}
-                </div>
-              )}
+            <div className="space-y-2.5 rounded-lg border border-border p-3 bg-muted/30">
+              <Label className="text-[11px] uppercase tracking-wider text-muted-foreground">
+                Select Preset or Enter Price ({currency})
+              </Label>
+              <div className="flex flex-wrap gap-1.5">
+                {PRESET_PRICES.map((preset) => (
+                  <Button
+                    key={preset}
+                    type="button"
+                    size="sm"
+                    variant={Number(price) === preset ? "default" : "outline"}
+                    className="h-7 px-2.5 text-xs"
+                    onClick={() => setPrice(String(preset))}
+                  >
+                    {preset} {currency}
+                  </Button>
+                ))}
+              </div>
+              <div className="flex items-center gap-2">
+                <Input
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  value={price}
+                  onChange={(e) => setPrice(e.target.value)}
+                  placeholder="Enter custom price e.g. 25"
+                  className="h-9 rounded-lg flex-1"
+                />
+                <Badge variant="outline" className="h-9 px-3 text-xs font-semibold shrink-0">
+                  {currency}
+                </Badge>
+              </div>
             </div>
           )}
 

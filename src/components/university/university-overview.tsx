@@ -158,7 +158,7 @@ export function UniversityOverview() {
       ) : data ? (
         <>
           {/* Primary stat cards */}
-          <div className="grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-3 lg:grid-cols-4 stagger-children">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4 stagger-children">
             <PremiumStatCard
               icon={<BookOpen className="h-5 w-5" />}
               label={t("dashboard.totalCourses")}
@@ -293,12 +293,12 @@ export function UniversityOverview() {
           <div className="grid gap-4 lg:grid-cols-3">
             {/* Recent submissions */}
             <Card className="overflow-hidden border-border bg-card shadow-sm lg:col-span-2">
-              <div className="flex items-center justify-between border-b border-border p-5">
-                <div className="flex items-center gap-2.5">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-warning/15 text-warning">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border p-4 sm:p-5">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-warning/15 text-warning shrink-0">
                     <Inbox className="h-4 w-4" />
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <h3 className="font-heading text-sm font-semibold text-foreground">
                       {t("dashboard.recentSubmissions")}
                     </h3>
@@ -308,7 +308,7 @@ export function UniversityOverview() {
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="gap-1 text-xs text-muted-foreground hover:text-primary"
+                  className="gap-1 text-xs text-muted-foreground hover:text-primary shrink-0"
                   onClick={() => navigate(["university", "submissions"])}
                 >
                   {t("common.viewAll")} <ArrowRight className="h-3 w-3 rtl-mirror" />
@@ -350,17 +350,9 @@ export function UniversityOverview() {
             {/* Quick actions card */}
             <Card className="border-dashed border-border bg-card/50 shadow-sm">
               <CardContent className="p-5">
-                <div className="flex items-center gap-2">
-                  <h3 className="font-heading text-sm font-semibold text-foreground">
-                    {t("dashboard.quickActions")}
-                  </h3>
-                  <Badge
-                    variant="outline"
-                    className="text-[10px] uppercase tracking-wider text-muted-foreground"
-                  >
-                    {t("dashboard.quickActions")}
-                  </Badge>
-                </div>
+                <h3 className="font-heading text-sm font-semibold text-foreground">
+                  {t("dashboard.quickActions")}
+                </h3>
                 <p className="text-xs text-muted-foreground mt-0.5 mb-4">
                   {t("dashboard.snapshot")}
                 </p>
@@ -399,12 +391,12 @@ export function UniversityOverview() {
 
           {/* Recent courses */}
           <Card className="overflow-hidden border-border bg-card shadow-sm">
-            <div className="flex items-center justify-between border-b border-border p-5">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border p-4 sm:p-5">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary shrink-0">
                   <BookOpen className="h-4 w-4" />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <h3 className="font-heading text-sm font-semibold text-foreground">
                     {t("dashboard.recentCourses")}
                   </h3>
@@ -414,7 +406,7 @@ export function UniversityOverview() {
               <Button
                 variant="ghost"
                 size="sm"
-                className="gap-1 text-xs text-muted-foreground hover:text-primary"
+                className="gap-1 text-xs text-muted-foreground hover:text-primary shrink-0"
                 onClick={() => navigate(["university", "courses"])}
               >
                 {t("common.viewAll")} <ArrowRight className="h-3 w-3 rtl-mirror" />
@@ -441,32 +433,36 @@ export function UniversityOverview() {
                   {data.recentCourses.slice(0, 5).map((c) => (
                     <li
                       key={c.id}
-                      className="flex items-center gap-3 px-3 py-3 transition-colors duration-200 rounded-md hover:bg-muted/40"
+                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-3 py-3 transition-colors duration-200 rounded-md hover:bg-muted/40"
                     >
-                      <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary shrink-0">
-                        <BookOpen className="h-4 w-4" />
+                      <div className="flex items-center gap-3 min-w-0 flex-1">
+                        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary shrink-0">
+                          <BookOpen className="h-4 w-4" />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-medium text-foreground line-clamp-1">{c.title}</p>
+                          <p className="text-xs text-muted-foreground tabular-nums">
+                            {formatDateTime(c.createdAt)}
+                          </p>
+                        </div>
                       </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-sm font-medium text-foreground truncate">{c.title}</p>
-                        <p className="text-xs text-muted-foreground tabular-nums">
-                          {formatDateTime(c.createdAt)}
-                        </p>
+                      <div className="flex items-center justify-between sm:justify-end gap-2 ps-12 sm:ps-0 shrink-0">
+                        {c.isPublished ? (
+                          <Badge className="bg-success/15 text-success">{t("common.published")}</Badge>
+                        ) : (
+                          <Badge variant="outline" className="text-muted-foreground">
+                            {t("common.draft")}
+                          </Badge>
+                        )}
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-8 gap-1 text-xs"
+                          onClick={() => navigate(["university", "courses", c.id])}
+                        >
+                          {t("common.manage")} <ArrowRight className="h-3 w-3 rtl-mirror" />
+                        </Button>
                       </div>
-                      {c.isPublished ? (
-                        <Badge className="bg-success/15 text-success">{t("common.published")}</Badge>
-                      ) : (
-                        <Badge variant="outline" className="text-muted-foreground">
-                          {t("common.draft")}
-                        </Badge>
-                      )}
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="h-8 gap-1 text-xs"
-                        onClick={() => navigate(["university", "courses", c.id])}
-                      >
-                        {t("common.manage")} <ArrowRight className="h-3 w-3 rtl-mirror" />
-                      </Button>
                     </li>
                   ))}
                 </ul>
@@ -491,19 +487,19 @@ function SummaryTile({
   secondary: string;
 }) {
   return (
-    <Card className="border-border bg-card p-3.5 shadow-sm">
-      <div className="flex items-center gap-3 min-w-0">
-        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-secondary text-primary shrink-0">
+    <Card className="h-full border-border bg-card p-3.5 shadow-sm">
+      <div className="flex items-start gap-2.5 sm:gap-3 min-w-0">
+        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-secondary text-primary shrink-0 mt-0.5">
           {icon}
         </div>
-        <div className="min-w-0">
-          <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground truncate">
+        <div className="min-w-0 flex-1">
+          <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground line-clamp-2 leading-snug">
             {label}
           </p>
-          <p className="font-heading text-sm font-semibold text-foreground tabular-nums truncate">
+          <p className="font-heading text-sm font-semibold text-foreground tabular-nums mt-0.5 leading-snug break-words">
             {primary}
           </p>
-          <p className="text-[11px] text-muted-foreground tabular-nums truncate">{secondary}</p>
+          <p className="text-[11px] text-muted-foreground tabular-nums line-clamp-2 leading-snug">{secondary}</p>
         </div>
       </div>
     </Card>
@@ -535,7 +531,7 @@ function PremiumStatCard({
 
   return (
     <Card
-      className={`group card-glow overflow-hidden border-border bg-card p-4 sm:p-5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${borderClass}`}
+      className={`h-full group card-glow overflow-hidden border-border bg-card p-4 sm:p-5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${borderClass}`}
     >
       <div className="flex flex-col gap-3 min-w-0">
         <div
@@ -547,8 +543,8 @@ function PremiumStatCard({
           <p className="animate-count font-heading text-xl sm:text-2xl lg:text-[28px] font-bold text-foreground leading-none tracking-tight tabular-nums">
             {value.toLocaleString()}
           </p>
-          <p className="mt-1.5 text-[13px] font-medium text-foreground/90 truncate">{label}</p>
-          {hint && <p className="mt-0.5 text-[11px] text-muted-foreground truncate">{hint}</p>}
+          <p className="mt-1.5 text-[13px] font-medium text-foreground/90 line-clamp-2 leading-snug">{label}</p>
+          {hint && <p className="mt-0.5 text-[11px] text-muted-foreground line-clamp-2 leading-snug">{hint}</p>}
         </div>
       </div>
     </Card>
@@ -580,7 +576,7 @@ function QuickActionButton({
 function OverviewSkeleton() {
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-3 lg:grid-cols-4 stagger-children">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4 stagger-children">
         {Array.from({ length: 4 }).map((_, i) => (
           <Card key={i} className="p-5">
             <Skeleton className="h-10 w-10 rounded-lg mb-3" />

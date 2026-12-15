@@ -3,48 +3,6 @@ import { db } from "@/lib/db";
 import { getPlatformSettings } from "@/lib/platform-settings";
 
 /**
- * Add months to a date handling month-end correctly.
- * e.g. adding 1 month to Jan 31 → Feb 28/29.
- */
-export function addDurationToDate(
-  start: Date,
-  duration: number,
-  unit: "DAYS" | "WEEKS" | "MONTHS" | "YEARS"
-): Date {
-  const result = new Date(start);
-  switch (unit) {
-    case "DAYS":
-      result.setDate(result.getDate() + duration);
-      break;
-    case "WEEKS":
-      result.setDate(result.getDate() + duration * 7);
-      break;
-    case "MONTHS": {
-      const targetMonth = result.getMonth() + duration;
-      const targetYear = result.getFullYear() + Math.floor(targetMonth / 12);
-      const newMonth = ((targetMonth % 12) + 12) % 12;
-      // Handle month-end (e.g. Jan 31 + 1 month → Feb 28)
-      const originalDay = result.getDate();
-      const lastDayOfTargetMonth = new Date(targetYear, newMonth + 1, 0).getDate();
-      const day = Math.min(originalDay, lastDayOfTargetMonth);
-      result.setFullYear(targetYear, newMonth, day);
-      break;
-    }
-    case "YEARS": {
-      const targetYear = result.getFullYear() + duration;
-      const originalDay = result.getDate();
-      const originalMonth = result.getMonth();
-      // Handle Feb 29 on leap year
-      const lastDayOfTargetMonth = new Date(targetYear, originalMonth + 1, 0).getDate();
-      const day = Math.min(originalDay, lastDayOfTargetMonth);
-      result.setFullYear(targetYear, originalMonth, day);
-      break;
-    }
-  }
-  return result;
-}
-
-/**
  * Compute course completion statistics for a student.
  */
 export async function getCourseCompletionStats(
@@ -155,35 +113,273 @@ export async function isCourseCompletedByStudent(
   return stats.completedVideos === stats.totalVideos;
 }
 
+export type CourseAvailabilityMode = "ALWAYS" | "SCHEDULED" | "LIMITED";
+
+export type CourseAvailabilityStatus =
+  | "OPEN"
+  | "UPCOMING"
+  | "ENDED"
+  | "ENROLLMENT_CLOSED";
+
+export interface CourseAvailabilityInput {
+  accessType?: string | null;
+  price?: number | null;
+  isPublished?: boolean | null;
+  availabilityMode?: string | null;
+  startDate?: Date | string | null;
+  endDate?: Date | string | null;
+  enrollmentOpen?: boolean | null;
+}
+
+export interface CourseAvailabilityResult {
+  availabilityMode: CourseAvailabilityMode;
+  startDate: string | null;
+  endDate: string | null;
+  enrollmentOpen: boolean;
+  canEnroll: boolean;
+  canAccessContent: boolean;
+  statusTag: CourseAvailabilityStatus;
+  lockReason: string | null;
+}
+
+function toDateOrNull(v: Date | string | null | undefined): Date | null {
+  if (!v) return null;
+  const d = v instanceof Date ? new Date(v.getTime()) : new Date(v);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+function toInclusiveEndDate(v: Date | string | null | undefined): Date | null {
+  const d = toDateOrNull(v);
+  if (!d) return null;
+  if (
+    d.getUTCHours() === 0 &&
+    d.getUTCMinutes() === 0 &&
+    d.getUTCSeconds() === 0 &&
+    d.getUTCMilliseconds() === 0
+  ) {
+    d.setUTCHours(23, 59, 59, 999);
+  }
+  return d;
+}
+
+function formatShortDate(d: Date): string {
+  return d.toLocaleDateString("en-GB", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+/**
+ * Evaluate course availability, enrollment gating, and content access.
+ */
+export function evaluateCourseAvailability(
+  course: CourseAvailabilityInput,
+  options: { isEnrolled?: boolean; now?: Date } = {}
+): CourseAvailabilityResult {
+  const now = options.now ?? new Date();
+  const isEnrolled = Boolean(options.isEnrolled);
+  const isFree = course.accessType === "FREE" || (course.price ?? 0) <= 0;
+  const mode: CourseAvailabilityMode =
+    course.availabilityMode === "SCHEDULED" || course.availabilityMode === "LIMITED"
+      ? course.availabilityMode
+      : "ALWAYS";
+  const enrollmentOpen = course.enrollmentOpen !== false;
+  const start = toDateOrNull(course.startDate);
+  const endRaw = toDateOrNull(course.endDate);
+  const endInclusive = toInclusiveEndDate(course.endDate);
+
+  const startDateIso = start ? start.toISOString() : null;
+  const endDateIso = endRaw ? endRaw.toISOString() : null;
+
+  if (course.isPublished === false) {
+    return {
+      availabilityMode: mode,
+      startDate: startDateIso,
+      endDate: endDateIso,
+      enrollmentOpen,
+      canEnroll: false,
+      canAccessContent: false,
+      statusTag: "ENROLLMENT_CLOSED",
+      lockReason: "Course is not currently published",
+    };
+  }
+
+  if (mode === "SCHEDULED") {
+    if (start && now.getTime() < start.getTime()) {
+      return {
+        availabilityMode: mode,
+        startDate: startDateIso,
+        endDate: endDateIso,
+        enrollmentOpen,
+        canEnroll: false,
+        canAccessContent: false,
+        statusTag: "UPCOMING",
+        lockReason: `Opens on ${formatShortDate(start)}`,
+      };
+    }
+    if (endInclusive && now.getTime() > endInclusive.getTime()) {
+      return {
+        availabilityMode: mode,
+        startDate: startDateIso,
+        endDate: endDateIso,
+        enrollmentOpen,
+        canEnroll: false,
+        canAccessContent: false,
+        statusTag: "ENDED",
+        lockReason: `Ended on ${formatShortDate(endRaw!)}`,
+      };
+    }
+    if (!enrollmentOpen) {
+      return {
+        availabilityMode: mode,
+        startDate: startDateIso,
+        endDate: endDateIso,
+        enrollmentOpen,
+        canEnroll: false,
+        canAccessContent: isEnrolled,
+        statusTag: "ENROLLMENT_CLOSED",
+        lockReason: isEnrolled ? null : "Enrollment is currently closed",
+      };
+    }
+    return {
+      availabilityMode: mode,
+      startDate: startDateIso,
+      endDate: endDateIso,
+      enrollmentOpen,
+      canEnroll: true,
+      canAccessContent: isFree || isEnrolled,
+      statusTag: "OPEN",
+      lockReason: null,
+    };
+  }
+
+  if (mode === "LIMITED") {
+    if (start && now.getTime() < start.getTime()) {
+      return {
+        availabilityMode: mode,
+        startDate: startDateIso,
+        endDate: endDateIso,
+        enrollmentOpen,
+        canEnroll: false,
+        canAccessContent: isEnrolled,
+        statusTag: "UPCOMING",
+        lockReason: isEnrolled ? null : `Enrollment opens on ${formatShortDate(start)}`,
+      };
+    }
+    if (endInclusive && now.getTime() > endInclusive.getTime()) {
+      return {
+        availabilityMode: mode,
+        startDate: startDateIso,
+        endDate: endDateIso,
+        enrollmentOpen,
+        canEnroll: false,
+        canAccessContent: isEnrolled,
+        statusTag: "ENDED",
+        lockReason: isEnrolled ? null : `Enrollment closed on ${formatShortDate(endRaw!)}`,
+      };
+    }
+    if (!enrollmentOpen) {
+      return {
+        availabilityMode: mode,
+        startDate: startDateIso,
+        endDate: endDateIso,
+        enrollmentOpen,
+        canEnroll: false,
+        canAccessContent: isEnrolled,
+        statusTag: "ENROLLMENT_CLOSED",
+        lockReason: isEnrolled ? null : "Enrollment is currently closed",
+      };
+    }
+    return {
+      availabilityMode: mode,
+      startDate: startDateIso,
+      endDate: endDateIso,
+      enrollmentOpen,
+      canEnroll: true,
+      canAccessContent: isFree || isEnrolled,
+      statusTag: "OPEN",
+      lockReason: null,
+    };
+  }
+
+  // ALWAYS mode
+  if (!enrollmentOpen) {
+    return {
+      availabilityMode: mode,
+      startDate: startDateIso,
+      endDate: endDateIso,
+      enrollmentOpen,
+      canEnroll: false,
+      canAccessContent: isEnrolled,
+      statusTag: "ENROLLMENT_CLOSED",
+      lockReason: isEnrolled ? null : "Enrollment is currently closed",
+    };
+  }
+
+  return {
+    availabilityMode: mode,
+    startDate: startDateIso,
+    endDate: endDateIso,
+    enrollmentOpen,
+    canEnroll: true,
+    canAccessContent: isFree || isEnrolled,
+    statusTag: "OPEN",
+    lockReason: null,
+  };
+}
+
 /**
  * Determine whether a student is authorized to access a given course.
- *  - Free courses: any logged-in student.
- *  - Paid courses: student must have an ACTIVE subscription with a plan in the course's planAccess list.
+ *  - Enforces published status, course scheduling window, and enrollmentOpen.
+ *  - Free courses: any logged-in student (unless enrollment is closed and not previously started, or outside SCHEDULED window).
+ *  - Paid courses: student must have purchased the course (CoursePurchase record).
  */
 export async function canStudentAccessCourse(
   studentId: string,
   courseId: string
 ): Promise<{ allowed: boolean; reason?: string }> {
-  // Fetch course WITH planAccess in a single query (was 2 separate queries)
-  const [course, sub] = await Promise.all([
+  const [course, purchase, priorProgress] = await Promise.all([
     db.course.findUnique({
       where: { id: courseId },
-      select: { id: true, accessType: true, isPublished: true, planAccess: { select: { planId: true } } },
+      select: {
+        id: true,
+        accessType: true,
+        price: true,
+        isPublished: true,
+        availabilityMode: true,
+        startDate: true,
+        endDate: true,
+        enrollmentOpen: true,
+      },
     }),
-    db.subscription.findFirst({
-      where: { studentId, status: "ACTIVE", expiryDate: { gt: new Date() } },
-      orderBy: { createdAt: "desc" },
-      select: { planId: true },
+    db.coursePurchase.findUnique({
+      where: { studentId_courseId: { studentId, courseId } },
+      select: { id: true },
+    }),
+    db.videoProgress.findFirst({
+      where: { studentId, video: { courseId } },
+      select: { id: true },
     }),
   ]);
 
   if (!course) return { allowed: false, reason: "Course not found" };
-  if (course.accessType === "FREE") return { allowed: true };
 
-  if (!sub) return { allowed: false, reason: "No active subscription" };
-  if (!course.planAccess.some((pa) => pa.planId === sub.planId)) {
-    return { allowed: false, reason: "Your plan does not include this course" };
+  const isFree = course.accessType === "FREE" || (course.price ?? 0) <= 0;
+  const isEnrolled = Boolean(purchase) || (isFree && Boolean(priorProgress));
+  const availability = evaluateCourseAvailability(course, { isEnrolled });
+
+  if (!availability.canAccessContent) {
+    return {
+      allowed: false,
+      reason:
+        availability.lockReason ||
+        (!isFree && !purchase
+          ? "Purchase this course to access its content"
+          : "Course is currently unavailable"),
+    };
   }
+
   return { allowed: true };
 }
 

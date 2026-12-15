@@ -12,15 +12,15 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Menu, LogOut, ChevronDown, GraduationCap, User as UserIcon, CreditCard } from "lucide-react";
+import { Menu, LogOut, ChevronDown, GraduationCap, User as UserIcon, FolderCheck } from "lucide-react";
 import { apiPost } from "@/hooks/use-api";
 import { useI18n } from "@/lib/i18n/store";
 
 const TITLES: Record<string, string> = {
   overview: "nav.dashboard",
-  courses: "nav.exploreCourses",
+  courses: "nav.allCourses",
+  accessed: "nav.accessedCourses",
   assignments: "nav.myAssignments",
-  subscription: "nav.mySubscription",
   certificates: "nav.myCertificates",
   profile: "nav.myProfile",
   universities: "nav.exploreUniversities",
@@ -101,8 +101,8 @@ export function StudentTopbar({ onToggleSidebar }: { onToggleSidebar: () => void
             <DropdownMenuItem onClick={() => navigate(["student", "profile"])} className="gap-2">
               <UserIcon className="h-4 w-4" /> {t("nav.myProfile")}
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => navigate(["student", "subscription"])} className="gap-2">
-              <CreditCard className="h-4 w-4" /> {t("nav.mySubscription")}
+            <DropdownMenuItem onClick={() => navigate(["student", "accessed"])} className="gap-2">
+              <FolderCheck className="h-4 w-4" /> {t("nav.accessedCourses")}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={logout} className="text-destructive gap-2 focus:text-destructive">

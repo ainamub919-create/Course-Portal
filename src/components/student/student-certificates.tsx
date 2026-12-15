@@ -89,7 +89,7 @@ export function StudentCertificates() {
       <Card className="overflow-hidden border-border shadow-sm">
         <div className="relative bg-gradient-to-br from-soft-sage via-accent/[0.06] to-card">
           <div
-            className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full opacity-55"
+            className="pointer-events-none absolute -end-12 -top-12 h-48 w-48 rounded-full opacity-55"
             style={{ background: "radial-gradient(circle, rgba(212,156,47,0.20), transparent 70%)" }}
           />
           <CardContent className="relative p-5 flex items-start gap-3">
@@ -124,8 +124,8 @@ export function StudentCertificates() {
                 <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(212,156,47,0.32),transparent_60%)] pointer-events-none" />
                 <div className="absolute inset-0 bg-[radial-gradient(circle_at_bottom_left,rgba(46,125,91,0.25),transparent_50%)] pointer-events-none" />
                 <div className="pointer-events-none absolute inset-0 opacity-20" style={{ backgroundImage: "repeating-linear-gradient(135deg, transparent, transparent 10px, rgba(255,255,255,0.05) 10px, rgba(255,255,255,0.05) 20px)" }} />
-                {/* App brand chip top-left */}
-                <div className="absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-white/10 backdrop-blur px-2.5 py-1 border border-white/15 max-w-[55%]">
+                {/* App brand chip top-start */}
+                <div className="absolute top-3 start-3 inline-flex items-center gap-1.5 rounded-full bg-white/10 backdrop-blur px-2.5 py-1 border border-white/15 max-w-[48%]">
                   {appLogoSrc ? (
                     <img
                       src={appLogoSrc}
@@ -139,8 +139,8 @@ export function StudentCertificates() {
                   <span className="text-[11px] font-semibold text-white truncate">{appName}</span>
                 </div>
                 <Award className="relative h-12 w-12 text-[#E5B349] drop-shadow-lg transition-transform duration-300 group-hover:scale-110" />
-                <Badge className="absolute top-3 right-3 bg-white/15 backdrop-blur text-white border border-white/20">
-                  <ShieldCheck className="h-3 w-3 text-[#E5B349]" /> {t("common.verified")}
+                <Badge className="absolute top-3 end-3 max-w-[44%] truncate bg-white/15 backdrop-blur text-white border border-white/20">
+                  <ShieldCheck className="h-3 w-3 text-[#E5B349] shrink-0" /> <span className="truncate">{t("common.verified")}</span>
                 </Badge>
                 {/* Certificate icon accent */}
                 <div className="absolute -bottom-6 left-1/2 -translate-x-1/2 flex h-12 w-12 items-center justify-center rounded-full bg-card ring-4 ring-card shadow-md">
@@ -172,7 +172,7 @@ export function StudentCertificates() {
                   {c.universityName && (
                     <p className="flex items-center gap-1.5">
                       <Building2 className="h-3.5 w-3.5 text-accent shrink-0" />
-                      <span className="truncate">University: <strong className="font-medium text-foreground">{c.universityName}</strong></span>
+                      <span className="truncate">Institute: <strong className="font-medium text-foreground">{c.universityName}</strong></span>
                     </p>
                   )}
                   <p className="flex items-center gap-1.5">
@@ -239,14 +239,14 @@ export function StudentCertificates() {
 
       {/* Preview dialog with iframe */}
       <Dialog open={!!previewCert} onOpenChange={(o) => !o && setPreviewCert(null)}>
-        <DialogContent className="animate-scale-in max-w-5xl w-full h-[90vh] flex flex-col p-0 gap-0">
-          <DialogHeader className="p-4 border-b border-border flex-row items-center justify-between space-y-0 bg-gradient-to-r from-soft-sage/60 to-card">
-            <div>
-              <DialogTitle className="text-base">{previewCert?.templateTitle}</DialogTitle>
-              <DialogDescription>{previewCert?.courseTitle}</DialogDescription>
+        <DialogContent className="animate-scale-in w-[95vw] max-w-5xl h-[90vh] flex flex-col p-0 gap-0">
+          <DialogHeader className="p-4 pe-10 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3 space-y-0 bg-gradient-to-r from-soft-sage/60 to-card text-start">
+            <div className="min-w-0">
+              <DialogTitle className="text-base truncate">{previewCert?.templateTitle}</DialogTitle>
+              <DialogDescription className="truncate">{previewCert?.courseTitle}</DialogDescription>
             </div>
             {previewCert && (
-              <Button asChild size="sm" className="gap-2 shadow-sm">
+              <Button asChild size="sm" className="gap-2 shadow-sm self-start sm:self-auto shrink-0">
                 <a
                   href={`/api/student/certificates/${previewCert.id}/pdf`}
                   download

@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireAdmin, handleAuthError, errorResponse } from "@/lib/auth";
-import { addDurationToDate } from "@/lib/course-utils";
 
 export async function GET(
   _req: Request,
@@ -22,20 +21,10 @@ export async function GET(
         profilePhoto: true,
         role: true,
         createdAt: true,
-        subscriptions: {
-          orderBy: { createdAt: "desc" },
-          take: 1,
-          select: {
-            id: true,
-            planId: true,
-            planName: true,
-            planPrice: true,
-            planCurrency: true,
-            planDuration: true,
-            planDurationUnit: true,
-            startDate: true,
-            expiryDate: true,
-            status: true,
+        coursePurchases: {
+          orderBy: { purchasedAt: "desc" },
+          include: {
+            course: { select: { id: true, title: true } },
           },
         },
       },
@@ -44,18 +33,11 @@ export async function GET(
       return errorResponse("Student not found", 404);
     }
 
-    // Active subscription's planId — what courses can they access?
-    const currentSub = user.subscriptions[0] || null;
-    let accessibleCourseIds: string[] = [];
-    if (currentSub && currentSub.status === "ACTIVE") {
-      const accesses = await db.coursePlanAccess.findMany({
-        where: { planId: currentSub.planId },
-        select: { courseId: true },
-      });
-      accessibleCourseIds = accesses.map((a) => a.courseId);
-    }
+    const purchasedMap = new Map(
+      user.coursePurchases.map((p) => [p.courseId, p])
+    );
 
-    const [allCourses, freeCourses, submissions, certificates] = await Promise.all([
+    const [allCourses, submissions, certificates] = await Promise.all([
       db.course.findMany({
         where: { isPublished: true },
         orderBy: { createdAt: "desc" },
@@ -65,11 +47,9 @@ export async function GET(
           thumbnail: true,
           category: true,
           accessType: true,
+          price: true,
+          currency: true,
         },
-      }),
-      db.course.findMany({
-        where: { isPublished: true, accessType: "FREE" },
-        select: { id: true },
       }),
       db.assignmentSubmission.findMany({
         where: { studentId: id },
@@ -88,38 +68,23 @@ export async function GET(
       }),
     ]);
 
-    const freeIds = new Set(freeCourses.map((c) => c.id));
-
     const enrolledCourses = allCourses.map((c) => {
-      const accessible =
-        c.accessType === "FREE" || accessibleCourseIds.includes(c.id);
+      const isPurchased = purchasedMap.has(c.id);
+      const accessible = c.accessType === "FREE" || isPurchased;
       return {
         id: c.id,
         title: c.title,
         thumbnail: c.thumbnail,
         category: c.category,
         accessType: c.accessType,
+        price: c.accessType === "FREE" ? 0 : c.price ?? 0,
+        currency: c.currency || "OMR",
+        isPurchased,
         accessible,
       };
     });
 
     const accessibleCourses = enrolledCourses.filter((c) => c.accessible);
-
-    // refresh expired status if needed
-    let subOut: any = currentSub;
-    if (currentSub) {
-      const now = new Date();
-      const isExpired =
-        currentSub.status === "EXPIRED" || currentSub.expiryDate <= now;
-      const correctStatus: "ACTIVE" | "EXPIRED" = isExpired ? "EXPIRED" : "ACTIVE";
-      if (currentSub.status !== correctStatus) {
-        await db.subscription.update({
-          where: { id: currentSub.id },
-          data: { status: correctStatus },
-        });
-      }
-      subOut = { ...currentSub, status: correctStatus };
-    }
 
     return NextResponse.json({
       student: {
@@ -131,7 +96,14 @@ export async function GET(
         profilePhoto: user.profilePhoto,
         createdAt: user.createdAt,
       },
-      subscription: subOut,
+      purchases: user.coursePurchases.map((p) => ({
+        id: p.id,
+        courseId: p.courseId,
+        courseTitle: p.course?.title ?? "Course",
+        pricePaid: p.pricePaid,
+        currency: p.currency,
+        purchasedAt: p.purchasedAt,
+      })),
       availableCourses: enrolledCourses,
       accessibleCourses,
       submissions: submissions.map((s) => ({
@@ -152,7 +124,8 @@ export async function GET(
         templateTitle: c.templateTitle,
       })),
       stats: {
-        accessibleCourseCount: accessibleCourses.length + freeIds.size,
+        accessibleCourseCount: accessibleCourses.length,
+        purchasedCourseCount: user.coursePurchases.length,
         submissionsCount: submissions.length,
         certificatesCount: certificates.length,
       },
@@ -173,11 +146,10 @@ export async function PUT(
     await requireAdmin();
     const { id } = await params;
     const body = await req.json();
-    const { name, phone, bio, planId } = body as {
+    const { name, phone, bio } = body as {
       name?: string;
       phone?: string | null;
       bio?: string | null;
-      planId?: string;
     };
 
     const existing = await db.user.findUnique({ where: { id } });
@@ -193,31 +165,6 @@ export async function PUT(
         ...(bio !== undefined ? { bio: bio || null } : {}),
       },
     });
-
-    if (planId) {
-      const plan = await db.subscriptionPlan.findUnique({ where: { id: planId } });
-      if (!plan) return errorResponse("Plan not found", 404);
-      const startDate = new Date();
-      const expiryDate = addDurationToDate(
-        startDate,
-        plan.duration,
-        plan.durationUnit as "DAYS" | "WEEKS" | "MONTHS" | "YEARS"
-      );
-      await db.subscription.create({
-        data: {
-          studentId: id,
-          planId: plan.id,
-          planName: plan.name,
-          planPrice: plan.price,
-          planCurrency: plan.currency,
-          planDuration: plan.duration,
-          planDurationUnit: plan.durationUnit,
-          startDate,
-          expiryDate,
-          status: "ACTIVE",
-        },
-      });
-    }
 
     return NextResponse.json({ ok: true });
   } catch (e) {

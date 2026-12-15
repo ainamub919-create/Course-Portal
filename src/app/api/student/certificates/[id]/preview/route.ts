@@ -28,6 +28,7 @@ export async function GET(
             title: true,
             universityId: true,
             university: { select: { name: true } },
+            certificateTemplate: { select: { layout: true } },
           },
         },
       },
@@ -74,6 +75,7 @@ export async function GET(
       instructorName,
       instructorSignatureUrl: sigDataUri,
       issueDate: issueDateStr,
+      layout: cert.course.certificateTemplate?.layout ?? "CLASSIC",
     });
 
     return new Response(html, {

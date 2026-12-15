@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, type FormEvent } from "react";
-import { Mail, Lock, User, ArrowLeft, Loader2, Check, Star, Eye, EyeOff, X } from "lucide-react";
+import { Mail, Lock, User, ArrowLeft, Loader2, Eye, EyeOff, X } from "lucide-react";
 import { useAppStore } from "@/stores/app-store";
 import { useI18n } from "@/lib/i18n/store";
 import { apiPost } from "@/hooks/use-api";
@@ -11,17 +11,6 @@ import { setSessionToken } from "@/lib/auth/client-token";
 import type { PublicUser } from "@/types";
 import { GraduationCap } from "lucide-react";
 import "./auth-switch.css";
-
-interface PublicPlan {
-  id: string;
-  name: string;
-  description: string | null;
-  price: number;
-  currency: string;
-  duration: number;
-  durationUnit: string;
-  isPopular: boolean;
-}
 
 interface SavedCredential {
   email: string;
@@ -72,32 +61,12 @@ function storeBrowserPasswordCredential(email: string, password: string, name?: 
   }
 }
 
-function formatPlanPrice(price: number, currency: string): string {
-  if (price <= 0) return "Free";
-  try {
-    return new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency: currency || "USD",
-      maximumFractionDigits: price % 1 === 0 ? 0 : 2,
-    }).format(price);
-  } catch {
-    return `${price} ${currency}`;
-  }
-}
-
-function formatPlanDuration(duration: number, unit: string): string {
-  const normalized = unit.toLowerCase();
-  const singular = normalized.endsWith("s") ? normalized.slice(0, -1) : normalized;
-  return `${duration} ${duration === 1 ? singular : normalized}`;
-}
-
 /**
  * AuthSwitch
  * ----------
  * Animated sign-in / sign-up panel with a sliding circular transition.
  * Sign-in authenticates against /api/auth/login and saves remembered credentials.
- * Sign-up collects user details in Step 1, lets the user select an admin plan
- * or Free in Step 2, and saves credentials for seamless future sign-in.
+ * Sign-up creates a student account directly against /api/auth/register.
  */
 export default function AuthSwitch({
   initialMode = "signin",
@@ -106,14 +75,12 @@ export default function AuthSwitch({
 }) {
   const { t } = useI18n();
   const navigate = useAppStore((s) => s.navigate);
-  const query = useAppStore((s) => s.query);
   const branding = useAppStore((s) => s.branding);
   const refreshUser = useAppStore((s) => s.refreshUser);
   const setUser = useAppStore((s) => s.setUser);
   const appName = branding.appName || "CourseLearn";
 
   const [isSignUp, setIsSignUp] = useState(initialMode === "signup");
-  const [signupStep, setSignupStep] = useState<1 | 2>(1);
 
   // Sign-in fields (isolated from sign-up so browser autofill & mode switches never overwrite)
   const [signInEmail, setSignInEmail] = useState("");
@@ -127,9 +94,6 @@ export default function AuthSwitch({
   const [signUpEmail, setSignUpEmail] = useState("");
   const [signUpPassword, setSignUpPassword] = useState("");
   const [showSignUpPassword, setShowSignUpPassword] = useState(false);
-  const [plans, setPlans] = useState<PublicPlan[]>([]);
-  const [plansLoading, setPlansLoading] = useState(false);
-  const [selectedPlanId, setSelectedPlanId] = useState<string>(query.planId || "");
 
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -153,27 +117,6 @@ export default function AuthSwitch({
     } catch {
       /* ignore */
     }
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    setPlansLoading(true);
-    fetch("/api/public/plans", { credentials: "include" })
-      .then((res) => (res.ok ? res.json() : { plans: [] }))
-      .then((data) => {
-        if (!active) return;
-        const list = Array.isArray(data?.plans) ? data.plans : [];
-        setPlans(list);
-      })
-      .catch(() => {
-        if (active) setPlans([]);
-      })
-      .finally(() => {
-        if (active) setPlansLoading(false);
-      });
-    return () => {
-      active = false;
-    };
   }, []);
 
   function persistCredential(emailVal: string, passwordVal: string, nameVal?: string) {
@@ -211,7 +154,6 @@ export default function AuthSwitch({
     setSignInPassword(password);
     setError(null);
     setIsSignUp(false);
-    setSignupStep(1);
   }
 
   async function onSignInSubmit(event: FormEvent<HTMLFormElement>) {
@@ -272,22 +214,8 @@ export default function AuthSwitch({
     event.preventDefault();
     setError(null);
 
-    if (signupStep === 1) {
-      if (username.trim().length < 2 || !signUpEmail.trim() || signUpPassword.length < 6) {
-        setError(t("auth.pleaseCompleteFields"));
-        return;
-      }
-      if (!selectedPlanId && query.planId && plans.some((p) => p.id === query.planId)) {
-        setSelectedPlanId(query.planId);
-      } else if (selectedPlanId && selectedPlanId !== "FREE" && !plans.some((p) => p.id === selectedPlanId)) {
-        setSelectedPlanId("");
-      }
-      setSignupStep(2);
-      return;
-    }
-
-    if (!selectedPlanId) {
-      setError(t("auth.pleaseSelectPlan"));
+    if (username.trim().length < 2 || !signUpEmail.trim() || signUpPassword.length < 6) {
+      setError(t("auth.pleaseCompleteFields"));
       return;
     }
 
@@ -298,7 +226,6 @@ export default function AuthSwitch({
         name: username.trim(),
         email: cleanEmail,
         password: signUpPassword,
-        planId: selectedPlanId,
       });
       if (result?.token) {
         setSessionToken(result.token);
@@ -311,10 +238,7 @@ export default function AuthSwitch({
       setSignInPassword(signUpPassword);
       toast({
         title: t("auth.accountCreated"),
-        description:
-          selectedPlanId === "FREE"
-            ? `Welcome to ${appName}. You can start exploring free courses now.`
-            : t("auth.accountCreatedDesc"),
+        description: `Welcome to ${appName}. You can browse all courses and start learning free ones right away.`,
       });
       await refreshUser();
       navigate(["student", "overview"]);
@@ -327,6 +251,118 @@ export default function AuthSwitch({
 
   return (
     <div className="auth-switch" dir="ltr">
+      {/* Flowing waves, soft depth orbs & glowing glass curves behind the auth card */}
+      <div className="auth-backdrop" aria-hidden="true">
+        <div className="auth-depth-orb auth-depth-orb--warm" />
+        <div className="auth-depth-orb auth-depth-orb--sage" />
+        <div className="auth-depth-orb auth-depth-orb--slate" />
+
+        {/* Back flowing silk wave (tilted up-right) */}
+        <div className="auth-wave-band auth-wave-band--1">
+          <svg className="auth-wave-svg auth-wave-track--slow-rev" viewBox="0 0 3200 900" preserveAspectRatio="none">
+            <defs>
+              <linearGradient id="authWaveGrad1" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#384C4B" stopOpacity="0.24" />
+                <stop offset="50%" stopColor="#5E7774" stopOpacity="0.14" />
+                <stop offset="100%" stopColor="#D49C2F" stopOpacity="0.10" />
+              </linearGradient>
+              <linearGradient id="authWaveEdge1" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.45" />
+                <stop offset="50%" stopColor="#E5B349" stopOpacity="0.35" />
+                <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0.45" />
+              </linearGradient>
+            </defs>
+            <path
+              d="M0,490 C200,330 600,330 800,490 C1000,650 1400,650 1600,490 C1800,330 2200,330 2400,490 C2600,650 3000,650 3200,490 L3200,900 L0,900 Z"
+              fill="url(#authWaveGrad1)"
+            />
+            <path
+              d="M0,490 C200,330 600,330 800,490 C1000,650 1400,650 1600,490 C1800,330 2200,330 2400,490 C2600,650 3000,650 3200,490"
+              fill="none"
+              stroke="url(#authWaveEdge1)"
+              strokeWidth="2"
+            />
+          </svg>
+        </div>
+
+        {/* Mid flowing translucent glass wave */}
+        <div className="auth-wave-band auth-wave-band--2">
+          <svg className="auth-wave-svg auth-wave-track--med" viewBox="0 0 3200 900" preserveAspectRatio="none">
+            <defs>
+              <linearGradient id="authWaveGrad2" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.46" />
+                <stop offset="45%" stopColor="#DCE8E6" stopOpacity="0.24" />
+                <stop offset="100%" stopColor="#384C4B" stopOpacity="0.16" />
+              </linearGradient>
+              <linearGradient id="authWaveGoldCrest" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stopColor="#FFF7DE" stopOpacity="0.85" />
+                <stop offset="30%" stopColor="#E5B349" stopOpacity="0.92" />
+                <stop offset="65%" stopColor="#FFFFFF" stopOpacity="0.72" />
+                <stop offset="100%" stopColor="#E5B349" stopOpacity="0.88" />
+              </linearGradient>
+            </defs>
+            <path
+              d="M0,530 C220,680 580,680 800,530 C1020,380 1380,380 1600,530 C1820,680 2180,680 2400,530 C2620,380 2980,380 3200,530 L3200,900 L0,900 Z"
+              fill="url(#authWaveGrad2)"
+            />
+            <path
+              className="auth-wave-glow-crest"
+              d="M0,530 C220,680 580,680 800,530 C1020,380 1380,380 1600,530 C1820,680 2180,680 2400,530 C2620,380 2980,380 3200,530"
+              fill="none"
+              stroke="url(#authWaveGoldCrest)"
+              strokeWidth="2.5"
+            />
+          </svg>
+        </div>
+
+        {/* Upper delicate glass ribbon curve */}
+        <div className="auth-wave-band auth-wave-band--3">
+          <svg className="auth-wave-svg auth-wave-track--fast-rev" viewBox="0 0 3200 900" preserveAspectRatio="none">
+            <defs>
+              <linearGradient id="authWaveGrad3" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#D49C2F" stopOpacity="0.16" />
+                <stop offset="50%" stopColor="#FFFFFF" stopOpacity="0.28" />
+                <stop offset="100%" stopColor="#2E7D5B" stopOpacity="0.14" />
+              </linearGradient>
+            </defs>
+            <path
+              d="M0,340 C240,210 560,210 800,340 C1040,470 1360,470 1600,340 C1840,210 2160,210 2400,340 C2640,470 2960,470 3200,340 L3200,900 L0,900 Z"
+              fill="url(#authWaveGrad3)"
+            />
+            <path
+              d="M0,340 C240,210 560,210 800,340 C1040,470 1360,470 1600,340 C1840,210 2160,210 2400,340 C2640,470 2960,470 3200,340"
+              fill="none"
+              stroke="rgba(255, 250, 232, 0.72)"
+              strokeWidth="1.8"
+            />
+          </svg>
+        </div>
+
+        {/* Lower deep-sage glass wave sweep */}
+        <div className="auth-wave-band auth-wave-band--4">
+          <svg className="auth-wave-svg auth-wave-track--slow" viewBox="0 0 3200 900" preserveAspectRatio="none">
+            <defs>
+              <linearGradient id="authWaveGrad4" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stopColor="#2E7D5B" stopOpacity="0.18" />
+                <stop offset="50%" stopColor="#384C4B" stopOpacity="0.22" />
+                <stop offset="100%" stopColor="#2E7D5B" stopOpacity="0.18" />
+              </linearGradient>
+            </defs>
+            <path
+              d="M0,640 C210,520 590,520 800,640 C1010,760 1390,760 1600,640 C1810,520 2190,520 2400,640 C2610,760 2990,760 3200,640 L3200,900 L0,900 Z"
+              fill="url(#authWaveGrad4)"
+            />
+            <path
+              className="auth-wave-glow-crest"
+              d="M0,640 C210,520 590,520 800,640 C1010,760 1390,760 1600,640 C1810,520 2190,520 2400,640 C2610,760 2990,760 3200,640"
+              fill="none"
+              stroke="rgba(229, 179, 73, 0.62)"
+              strokeWidth="2"
+            />
+          </svg>
+        </div>
+      </div>
+
       {/* Floating top bar — overlays the gradient, never disrupts the card */}
       <div className="topbar">
         <button
@@ -494,193 +530,77 @@ export default function AuthSwitch({
 
             {/* ── Sign up ── */}
             <form id="sign-up-form" className="sign-up-form" method="post" onSubmit={onSignUpSubmit}>
-              {signupStep === 1 ? (
-                <>
-                  <h2 className="title">{t("auth.signUp")}</h2>
-                  <div className="input-field">
-                    <i>
-                      <User className="h-5 w-5" />
-                    </i>
-                    <input
-                      id="signup-name"
-                      name="name"
-                      type="text"
-                      required
-                      value={username}
-                      onChange={(e) => setUsername(e.target.value)}
-                      placeholder={t("auth.username")}
-                      autoComplete="name"
-                    />
-                  </div>
-                  <div className="input-field">
-                    <i>
-                      <Mail className="h-5 w-5" />
-                    </i>
-                    <input
-                      id="signup-email"
-                      name="email"
-                      type="email"
-                      required
-                      value={signUpEmail}
-                      onChange={(e) => setSignUpEmail(e.target.value)}
-                      placeholder={t("common.email")}
-                      autoComplete="username"
-                    />
-                  </div>
-                  <div className="input-field">
-                    <i>
-                      <Lock className="h-5 w-5" />
-                    </i>
-                    <input
-                      id="signup-password"
-                      name="password"
-                      type={showSignUpPassword ? "text" : "password"}
-                      required
-                      minLength={6}
-                      value={signUpPassword}
-                      onChange={(e) => setSignUpPassword(e.target.value)}
-                      placeholder={t("common.password")}
-                      autoComplete="new-password"
-                    />
-                    <button
-                      type="button"
-                      className="pw-toggle"
-                      onClick={() => setShowSignUpPassword((v) => !v)}
-                      aria-label={showSignUpPassword ? t("auth.hide") : t("auth.show")}
-                    >
-                      {showSignUpPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                    </button>
-                  </div>
-                  {error && isSignUp && <p className="error-text">{error}</p>}
-                  <button type="submit" className="btn" style={{ width: "auto", padding: "0 28px" }}>
-                    {t("auth.selectPlan")}
-                  </button>
-                </>
-              ) : (
-                <>
-                  {/* Keep credentials present in DOM on submit so password managers save them */}
-                  <input type="hidden" name="email" value={signUpEmail} readOnly />
-                  <input
-                    type="password"
-                    name="password"
-                    value={signUpPassword}
-                    readOnly
-                    tabIndex={-1}
-                    aria-hidden="true"
-                    autoComplete="new-password"
-                    style={{ position: "absolute", width: 1, height: 1, opacity: 0, pointerEvents: "none" }}
-                  />
-                  <div className="plan-step-header">
-                    <button
-                      type="button"
-                      className="plan-back-btn"
-                      onClick={() => {
-                        setError(null);
-                        setSignupStep(1);
-                      }}
-                    >
-                      <ArrowLeft className="h-3.5 w-3.5" />
-                      {t("common.back")}
-                    </button>
-                    <span className="plan-step-badge">{t("auth.choosePlan")}</span>
-                  </div>
-
-                  <div className="plans-list" role="radiogroup" aria-label={t("auth.choosePlan")}>
-                    {plansLoading ? (
-                      <div style={{ display: "flex", justifyContent: "center", padding: "24px 0" }}>
-                        <Loader2 className="h-5 w-5 animate-spin" style={{ color: "#384C4B" }} />
-                      </div>
-                    ) : (
-                      <>
-                        {plans.map((plan) => {
-                          const isSelected = selectedPlanId === plan.id;
-                          return (
-                            <button
-                              key={plan.id}
-                              type="button"
-                              role="radio"
-                              aria-checked={isSelected}
-                              className={`plan-option${isSelected ? " selected" : ""}`}
-                              onClick={() => {
-                                setSelectedPlanId(plan.id);
-                                setError(null);
-                              }}
-                            >
-                              <div className="plan-info">
-                                <div className="plan-name-row">
-                                  <span className="plan-name">{plan.name}</span>
-                                  {plan.isPopular && (
-                                    <span className="plan-popular">
-                                      <Star className="h-2.5 w-2.5 fill-current" />
-                                      {t("auth.popular")}
-                                    </span>
-                                  )}
-                                </div>
-                                <div className="plan-meta">
-                                  {formatPlanDuration(plan.duration, plan.durationUnit)}
-                                  {plan.description ? ` · ${plan.description}` : ""}
-                                </div>
-                              </div>
-                              <div className="plan-right">
-                                <span className="plan-price">
-                                  {formatPlanPrice(plan.price, plan.currency)}
-                                </span>
-                                <span className="plan-check">
-                                  {isSelected && <Check className="h-3 w-3" />}
-                                </span>
-                              </div>
-                            </button>
-                          );
-                        })}
-
-                        {/* Free option */}
-                        <button
-                          type="button"
-                          role="radio"
-                          aria-checked={selectedPlanId === "FREE"}
-                          className={`plan-option${selectedPlanId === "FREE" ? " selected" : ""}`}
-                          onClick={() => {
-                            setSelectedPlanId("FREE");
-                            setError(null);
-                          }}
-                        >
-                          <div className="plan-info">
-                            <div className="plan-name-row">
-                              <span className="plan-name">{t("common.free")}</span>
-                            </div>
-                            <div className="plan-meta">
-                              Access free courses &amp; lessons
-                            </div>
-                          </div>
-                          <div className="plan-right">
-                            <span className="plan-price">{t("common.free")}</span>
-                            <span className="plan-check">
-                              {selectedPlanId === "FREE" && <Check className="h-3 w-3" />}
-                            </span>
-                          </div>
-                        </button>
-                      </>
-                    )}
-                  </div>
-
-                  {error && isSignUp && <p className="error-text">{error}</p>}
-                  <button
-                    type="submit"
-                    className="btn"
-                    disabled={loading}
-                    style={{ width: "auto", padding: "0 28px" }}
-                  >
-                    {loading ? (
-                      <>
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                        {t("auth.creatingAccount")}
-                      </>
-                    ) : (
-                      t("auth.signUp")
-                    )}
-                  </button>
-                </>
-              )}
+              <h2 className="title">{t("auth.signUp")}</h2>
+              <div className="input-field">
+                <i>
+                  <User className="h-5 w-5" />
+                </i>
+                <input
+                  id="signup-name"
+                  name="name"
+                  type="text"
+                  required
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  placeholder={t("auth.username")}
+                  autoComplete="name"
+                />
+              </div>
+              <div className="input-field">
+                <i>
+                  <Mail className="h-5 w-5" />
+                </i>
+                <input
+                  id="signup-email"
+                  name="email"
+                  type="email"
+                  required
+                  value={signUpEmail}
+                  onChange={(e) => setSignUpEmail(e.target.value)}
+                  placeholder={t("common.email")}
+                  autoComplete="username"
+                />
+              </div>
+              <div className="input-field">
+                <i>
+                  <Lock className="h-5 w-5" />
+                </i>
+                <input
+                  id="signup-password"
+                  name="password"
+                  type={showSignUpPassword ? "text" : "password"}
+                  required
+                  minLength={6}
+                  value={signUpPassword}
+                  onChange={(e) => setSignUpPassword(e.target.value)}
+                  placeholder={t("common.password")}
+                  autoComplete="new-password"
+                />
+                <button
+                  type="button"
+                  className="pw-toggle"
+                  onClick={() => setShowSignUpPassword((v) => !v)}
+                  aria-label={showSignUpPassword ? t("auth.hide") : t("auth.show")}
+                >
+                  {showSignUpPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+              {error && isSignUp && <p className="error-text">{error}</p>}
+              <button
+                type="submit"
+                className="btn"
+                disabled={loading}
+                style={{ width: "auto", padding: "0 28px" }}
+              >
+                {loading ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    {t("auth.creatingAccount")}
+                  </>
+                ) : (
+                  t("auth.signUp")
+                )}
+              </button>
             </form>
           </div>
         </div>
@@ -695,7 +615,6 @@ export default function AuthSwitch({
                 className="btn transparent"
                 onClick={() => {
                   setError(null);
-                  setSignupStep(1);
                   setIsSignUp(true);
                 }}
               >
@@ -713,7 +632,6 @@ export default function AuthSwitch({
                 className="btn transparent"
                 onClick={() => {
                   setError(null);
-                  setSignupStep(1);
                   setIsSignUp(false);
                 }}
               >
